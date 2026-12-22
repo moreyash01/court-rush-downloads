@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+<meta name="theme-color" content="#071D12" />
+<meta name="mobile-web-app-capable" content="yes" />
+<title>Court Rush — Tennis Ball Route Race</title>
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" href="icons/icon-192.png" />
+<link rel="apple-touch-icon" href="icons/icon-192.png" />
+<link rel="stylesheet" href="styles.min.css" />
+<script defer src="app.bundle.js"></script>
+</head>
+<body>
+<div id="app">
+<canvas id="gameCanvas" aria-label="Tennis Ball Route Race Arena"></canvas>
+<header id="hudTop" class="hud-top hidden">
+<div id="hudRouteCard" class="hud-card route-card">
+<div class="route-meta">
+<span id="hudBiomeIcon" class="biome-icon-wrap" aria-hidden="true"></span>
+<span id="hudTierBadge" class="pill-badge">TIER 1 · FOREST</span>
+<span id="hudChallengeBadge" class="challenge-pill">Easy</span>
+</div>
+<div class="route-title-row">
+<span id="hudRouteName" class="route-title">Opening Court</span>
+<span id="hudRouteTheme" class="route-sub">Balanced Lanes</span>
+</div>
+<div class="progress-track" aria-label="Race progress">
+<div class="progress-rail"></div>
+<div id="progDot0" class="prog-dot prog-you" title="You"></div>
+<div id="progDot1" class="prog-dot" title="Computer 1"></div>
+<div id="progDot2" class="prog-dot" title="Computer 2"></div>
+<div id="progDot3" class="prog-dot" title="Computer 3"></div>
+</div>
+</div>
+<div class="hud-card standings-card">
+<div class="standings-header">
+<span id="hudTimer" class="timer-readout">00:00.0</span>
+<div class="hud-actions">
+<button id="btnMute" class="icon-btn" type="button" title="Toggle Sound">Sound On</button>
+<button id="btnOpenRoutesHud" class="icon-btn" type="button" title="Level Route Map">Routes</button>
+<button id="btnPause" class="icon-btn" type="button" title="Pause (P)">Pause</button>
+<button id="btnRestartHud" class="icon-btn" type="button" title="Restart (R)">Restart</button>
+</div>
+</div>
+<ol id="hudStandings" class="standings-list"></ol>
+</div>
+</header>
+<footer id="hudBottom" class="hud-bottom hidden">
+<div class="hud-card carry-card">
+<svg class="tennis-svg" viewBox="0 0 32 32" width="28" height="28" aria-hidden="true">
+<circle cx="16" cy="16" r="14" fill="#C8F024" stroke="#FFFFFF" stroke-width="2" />
+<path d="M7 5 C14 11, 14 21, 7 27" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+<path d="M25 5 C18 11, 18 21, 25 27" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" />
+</svg>
+<div>
+<div class="stat-label">Carried Balls</div>
+<div id="hudCarried" class="stat-value">0</div>
+</div>
+</div>
+<div class="hud-card dash-card">
+<div class="dash-row">
+<span class="stat-label">Dash <kbd>Space</kbd></span>
+<span id="hudDashState" class="dash-state">READY</span>
+</div>
+<div class="dash-bar-bg">
+<div id="hudDashFill" class="dash-bar-fill"></div>
+</div>
+</div>
+<div id="hudMagnetCard" class="hud-card magnet-card hidden">
+<div class="dash-row">
+<span class="stat-label">Ball Magnet</span>
+<span id="hudMagnetTimer" class="magnet-state">4.0s</span>
+</div>
+<div class="dash-bar-bg">
+<div id="hudMagnetFill" class="magnet-bar-fill"></div>
+</div>
+</div>
+<div class="hud-card skill-timer-card">
+<div class="stat-label">Skill Ball Drop</div>
+<div id="hudSkillCountdown" class="skill-countdown">15s</div>
+</div>
+<div class="hud-card controls-mini">
+<span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Move</span>
+<span><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> Freeze</span>
+<span><kbd>R</kbd> Restart</span>
+</div>
+</footer>
+<div id="gameMenuWrap" class="game-menu-wrap hidden">
+<button id="btnGameMenu" class="game-menu-btn" type="button" title="Game Menu" aria-label="Game Menu" aria-haspopup="menu" aria-expanded="false">
+<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true">
+<circle cx="12" cy="5.5" r="2.1" />
+<circle cx="12" cy="12" r="2.1" />
+<circle cx="12" cy="18.5" r="2.1" />
+</svg>
+</button>
+<div id="gameMenuPopover" class="game-menu-popover hidden" role="menu" aria-label="Game Menu">
+<button id="menuPause" class="game-menu-item" type="button" role="menuitem"><span>Pause Match</span><kbd>P</kbd></button>
+<button id="menuRestart" class="game-menu-item" type="button" role="menuitem"><span>Restart Route</span><kbd>R</kbd></button>
+<button id="menuRoutes" class="game-menu-item" type="button" role="menuitem"><span>Route Map</span></button>
+<button id="menuMute" class="game-menu-item" type="button" role="menuitem"><span>Sound: On</span></button>
+<button id="menuNight" class="game-menu-item" type="button" role="menuitem"><span>Lighting: Day</span></button>
+<button id="menuLobby" class="game-menu-item game-menu-danger" type="button" role="menuitem"><span>Back to Lobby</span></button>
+</div>
+</div>
+<aside id="minimapWrap" class="minimap-wrap hidden" aria-label="Live Route Minimap">
+<span class="minimap-label">MAP</span>
+<canvas id="minimapCanvas" class="minimap-canvas" width="68" height="164"></canvas>
+<span id="minimapPct" class="minimap-pct">0%</span>
+</aside>
+<div id="bottomAlerts" class="bottom-alerts">
+<div id="freezePicker" class="freeze-picker hidden" role="group" aria-label="Choose a computer opponent to freeze for 5 seconds">
+<span id="freezePickerLabel" class="freeze-label">FREEZE 5s — Pick Bot:</span>
+<div class="freeze-btns">
+<button id="freezeBtn1" class="freeze-btn" data-target="1" type="button"></button>
+<button id="freezeBtn2" class="freeze-btn" data-target="2" type="button"></button>
+<button id="freezeBtn3" class="freeze-btn" data-target="3" type="button"></button>
+</div>
+</div>
+<div id="raceToast" class="race-toast hidden" role="status" aria-live="polite">
+<span id="raceToastText"></span>
+<button id="btnEndEarly" class="btn-small" type="button">Finish &amp; Results</button>
+</div>
+</div>
+<section id="lobbyOverlay" class="modal-backdrop">
+<div class="panel lobby-panel">
+<div class="brand-header">
+<svg class="brand-ball" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true">
+<defs>
+<radialGradient id="ballGrad" cx="32%" cy="28%" r="70%">
+<stop offset="0%" stop-color="#EEFF78" />
+<stop offset="100%" stop-color="#A8CF10" />
+</radialGradient>
+</defs>
+<circle cx="24" cy="24" r="21" fill="url(#ballGrad)" stroke="#FFFFFF" stroke-width="2.6" />
+<path d="M11 8 C21 16, 21 32, 11 40" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+<path d="M37 8 C27 16, 27 32, 37 40" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
+</svg>
+<div class="brand-copy">
+<div class="title-row">
+<h1>Court Rush</h1>
+<a id="devGithubLink" class="dev-github-pill" href="https://github.com/moreyash01" target="_blank" rel="noopener noreferrer" title="Developer GitHub: https://github.com/moreyash01">
+<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .26 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+</svg>
+<span id="devGithubText">github.com/moreyash01</span>
+</a>
+</div>
+<p id="lobbyChapterSub" class="subtitle">Chapter 1 · Elemental Realms · Windows Web Edition</p>
+</div>
+<div class="header-pills">
+<div id="lobbyPointsText" class="points-pill">Points: 0</div>
+<div id="bestStatsText" class="wins-pill">Wins: 0</div>
+</div>
+</div>
+<p class="how-to-play">
+Collect your <strong>tennis balls</strong>, race across <strong>multi-shape stages</strong> and branching bridges, grab <strong>Ball Magnets</strong>, and conquer Tiers 1–5 onward.
+</p>
+<div class="section-block">
+<div class="section-row">
+<h2>Select Starting Biome Tier</h2>
+<span id="selectedTierHint" class="tier-speed-hint">Tier 1 Forest · Easy · Slow Bots</span>
+</div>
+<div id="biomeStrip" class="biome-strip" role="group" aria-label="Starting Biome Tier"></div>
+</div>
+<div class="section-block">
+<div class="section-row">
+<h2>Your Tennis Ball Color (7 Colors)</h2>
+<span id="selectedColorName" class="tier-speed-hint">Volt Lime</span>
+</div>
+<div id="colorPickerGrid" class="color-picker-grid" role="group" aria-label="Choose Your Ball Color"></div>
+<div class="bot-speed-row">
+<div class="bot-speed-head">
+<span class="bot-speed-label">Ball Compound</span>
+<div id="compoundGroup" class="seg-group" role="group" aria-label="Ball Compound">
+<button class="seg-btn active" data-comp="hard" type="button">Hard</button>
+<button class="seg-btn" data-comp="grass" type="button">Grass</button>
+<button class="seg-btn" data-comp="clay" type="button">Clay</button>
+</div>
+<button id="btnNightMode" class="btn-auto" type="button" title="Toggle Night Glow Mode">Night: Off</button>
+</div>
+</div>
+</div>
+<div class="section-block">
+<div class="section-row">
+<h2>Player Upgrades Shop</h2>
+<div class="shop-actions-row">
+<span id="shopPointsHint" class="tier-speed-hint">Earn points in races to upgrade</span>
+<button id="btnDailyGift" class="btn-daily-gift" type="button">🎁 Daily Gift (+50 pts)</button>
+</div>
+</div>
+<div id="upgradesGrid" class="upgrades-grid"></div>
+</div>
+<div class="section-block">
+<div class="section-row">
+<h2>Computer Opponents (1, 2, 3)</h2>
+<button id="btnShuffleNames" class="btn-ghost" type="button">Shuffle Names</button>
+</div>
+<ul id="cpuRoster" class="cpu-roster"></ul>
+</div>
+<div class="section-block">
+<div class="section-row">
+<h2>Difficulty Tuning</h2>
+<div id="difficultyGroup" class="seg-group" role="group" aria-label="Difficulty">
+<button class="seg-btn" data-diff="casual" type="button">Casual</button>
+<button class="seg-btn active" data-diff="pro" type="button">Pro</button>
+<button class="seg-btn" data-diff="grandslam" type="button">Grand Slam</button>
+</div>
+</div>
+<div class="bot-speed-row">
+<div class="bot-speed-head">
+<label for="botSpeedSlider" class="bot-speed-label">Custom Bot Speed</label>
+<span id="botSpeedValue" class="bot-speed-value">Auto (Tier)</span>
+<button id="btnBotSpeedAuto" class="btn-auto active" type="button">Auto</button>
+</div>
+<input id="botSpeedSlider" class="bot-speed-slider" type="range" min="30" max="125" step="5" value="65" aria-label="Custom Bot Speed Percentage" />
+</div>
+<div class="settings-sliders-grid">
+<div class="mini-slider-box">
+<div class="bot-speed-head">
+<label for="sensitivitySlider" class="bot-speed-label">Sensitivity</label>
+<span id="sensitivityValue" class="bot-speed-value">1.0× (Default)</span>
+<button id="btnSensitivityDefault" class="btn-auto active" type="button">Default</button>
+</div>
+<input id="sensitivitySlider" class="bot-speed-slider" type="range" min="50" max="200" step="10" value="100" aria-label="Control Sensitivity" />
+</div>
+<div class="mini-slider-box">
+<div class="bot-speed-head">
+<label for="volumeSlider" class="bot-speed-label">Sound Volume</label>
+<span id="volumeValue" class="bot-speed-value">72%</span>
+</div>
+<input id="volumeSlider" class="bot-speed-slider" type="range" min="0" max="100" step="5" value="72" aria-label="Sound Volume" />
+</div>
+</div>
+</div>
+<div class="cta-row">
+<button id="btnPlayQuick" class="btn-primary" type="button">Play Selected Biome Route</button>
+<button id="btnDailyRun" class="btn-daily" type="button">Daily Run</button>
+<button id="btnOpenRouteMap" class="btn-secondary" type="button">Branching Route Map</button>
+</div>
+<div class="controls-footer">
+<span>Controls: <kbd>WASD</kbd> / <kbd>Arrows</kbd> Move · <kbd>Space</kbd> Dash · <kbd>Mouse Drag</kbd> Steer</span>
+</div>
+</div>
+</section>
+<section id="routeMapOverlay" class="modal-backdrop hidden">
+<div class="panel route-panel">
+<div class="section-row route-header-row">
+<div>
+<h2 id="routeMapTitle">Championship Route Map (Tiers 1–5)</h2>
+<p id="routeMapSub" class="subtitle">Clear all stages in a tier to unlock the next: 1 → 2 → 3 → 2 → 1</p>
+</div>
+<div class="row-gap">
+<button id="btnWavePrev" class="btn-ghost hidden" type="button">Prev Chapter</button>
+<button id="btnWaveNext" class="btn-ghost" type="button">Chapter 2 (Clear T5)</button>
+<button id="btnNewRoutes" class="btn-ghost" type="button">New Random Routes</button>
+<button id="btnResetProgress" class="btn-ghost" type="button">Reset Progress</button>
+<button id="btnCloseRouteMap" class="btn-ghost" type="button">Back</button>
+</div>
+</div>
+<div id="routeGraphWrap" class="route-graph-wrap">
+<svg id="routeLinksSvg" class="route-links-svg"></svg>
+<div id="routeTiersGrid" class="route-tiers-grid"></div>
+</div>
+</div>
+</section>
+<section id="pauseOverlay" class="modal-backdrop hidden">
+<div class="panel compact-panel">
+<h2>Match Paused</h2>
+<p class="subtitle">Press <kbd>P</kbd> or <kbd>Esc</kbd> to resume</p>
+<div class="cta-col">
+<button id="btnResume" class="btn-primary" type="button">Resume Match</button>
+<button id="btnPauseRestart" class="btn-secondary" type="button">Restart Current Route</button>
+<button id="btnPauseRoutes" class="btn-ghost" type="button">Open Route Map</button>
+<button id="btnPauseLobby" class="btn-ghost" type="button">Back to Lobby</button>
+</div>
+</div>
+</section>
+<section id="podiumOverlay" class="modal-backdrop hidden">
+<canvas id="podiumConfettiCanvas" class="podium-confetti-canvas" aria-hidden="true"></canvas>
+<div class="panel podium-panel">
+<div class="podium-head">
+<span id="podiumBadge" class="pill-badge">MATCH COMPLETE</span>
+<h2 id="podiumTitle">1st Place Victory!</h2>
+<p id="podiumSub" class="subtitle"></p>
+</div>
+<div id="podiumSummary" class="podium-summary"></div>
+<table class="podium-table">
+<thead>
+<tr>
+<th>Rank</th>
+<th>Racer</th>
+<th>Time / Progress</th>
+<th>Carried</th>
+<th>Balls</th>
+<th>Bridge</th>
+</tr>
+</thead>
+<tbody id="podiumBody"></tbody>
+</table>
+<div class="cta-row">
+<button id="btnNextRoute" class="btn-primary" type="button">Advance to Next Tier Route</button>
+<button id="btnReplayRoute" class="btn-secondary" type="button">Replay Route</button>
+<button id="btnPodiumLobby" class="btn-ghost" type="button">Lobby</button>
+</div>
+</div>
+</section>
+</div>
+</body>
+</html>
