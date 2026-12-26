@@ -682,6 +682,97 @@ height: 24,
 }
 }
 }
+const hazards = [];
+const hazardTypeByTheme = {
+ice: 'ice',
+mountain: 'ice',
+desert: 'sand',
+beach: 'sand',
+fire: 'lava',
+forest: 'leaves',
+land: 'leaves',
+underwater: 'current',
+sky: 'current',
+};
+const biomeHazardType = hazardTypeByTheme[theme] || 'leaves';
+for (let z = 0; z < stageCount; z++) {
+const zone = zones[z];
+const hCount = tierIndex >= 3 ? 2 : 1;
+for (let h = 0; h < hCount; h++) {
+const hy = Math.round(zone.yTop + 88 + rng() * Math.max(20, zone.height - 176));
+const bounds = getZoneXBoundsAtY(zone, hy);
+const margin = 96;
+const span = Math.max(24, bounds.xMax - bounds.xMin - margin * 2);
+hazards.push({
+id: hazards.length,
+zoneIndex: z,
+type: biomeHazardType,
+x: Math.round(bounds.xMin + margin + rng() * span),
+y: hy,
+width: Math.round(88 + rng() * 24),
+height: Math.round(56 + rng() * 18),
+dir: rng() < 0.5 ? -1 : 1,
+});
+}
+}
+const barriers = [];
+for (let z = 0; z < stageCount; z++) {
+if (stageCount > 1 && z === 0) continue;
+const zone = zones[z];
+const by = Math.round(zone.yTop + zone.height * (0.42 + rng() * 0.2));
+const bounds = getZoneXBoundsAtY(zone, by);
+const center = (bounds.xMin + bounds.xMax) * 0.5;
+const side = (z % 2 === 0 ? 1 : -1) * (rng() < 0.35 ? -1 : 1);
+const offset = Math.min(115, Math.max(55, (bounds.xMax - bounds.xMin) * 0.22));
+barriers.push({
+id: barriers.length,
+zoneIndex: z,
+style: theme === 'ice' || theme === 'mountain' ? 'ice' : 'wood',
+x: Math.round(center + side * offset),
+y: by,
+width: 78,
+height: 20,
+});
+}
+const jumpPads = [];
+for (let z = 0; z < stageCount; z++) {
+if (stageCount > 1 && z === 0 && rng() > 0.6) continue;
+const zone = zones[z];
+const jy = Math.round(zone.yTop + zone.height * (0.58 + rng() * 0.16));
+const bounds = getZoneXBoundsAtY(zone, jy);
+const margin = 100;
+const span = Math.max(30, bounds.xMax - bounds.xMin - margin * 2);
+jumpPads.push({
+id: jumpPads.length,
+zoneIndex: z,
+x: Math.round(bounds.xMin + margin + rng() * span),
+y: jy,
+radius: 26,
+cooldown: 0,
+});
+}
+const pendulums = [];
+if (tierIndex >= 2) {
+for (let z = 0; z < stageCount; z++) {
+if (tierIndex === 2 && z === 0) continue;
+const zone = zones[z];
+const py = Math.round(zone.yTop + zone.height * 0.32);
+const bounds = getZoneXBoundsAtY(zone, py);
+pendulums.push({
+id: pendulums.length,
+zoneIndex: z,
+pivotX: Math.round((bounds.xMin + bounds.xMax) * 0.5),
+pivotY: py,
+armLen: 68,
+maxAngle: 0.72,
+angSpeed: tierIndex >= 4 ? 2.55 : 2.1,
+phase: rng() * Math.PI * 2,
+radius: 16,
+tipX: Math.round((bounds.xMin + bounds.xMax) * 0.5),
+tipY: py + 68,
+});
+}
+}
 const mirrorMap = Boolean(opts.mirrorMap);
 const chapterNumber = Math.max(1, Math.floor(opts.chapterNumber || 1));
 if (mirrorMap) {
@@ -704,6 +795,20 @@ pad.x = Math.round(arenaWidth - pad.x);
 }
 for (const mag of magnets) {
 mag.x = Math.round(arenaWidth - mag.x);
+}
+for (const hz of hazards) {
+hz.x = Math.round(arenaWidth - hz.x);
+hz.dir = -(hz.dir || 1);
+}
+for (const br of barriers) {
+br.x = Math.round(arenaWidth - br.x);
+}
+for (const jp of jumpPads) {
+jp.x = Math.round(arenaWidth - jp.x);
+}
+for (const pn of pendulums) {
+pn.pivotX = Math.round(arenaWidth - pn.pivotX);
+pn.tipX = pn.pivotX;
 }
 for (const sw of sweepers) {
 const nextMin = Math.round(arenaWidth - sw.maxX);
@@ -736,6 +841,10 @@ bridges,
 initialBalls,
 boostPads,
 magnets,
+hazards,
+barriers,
+jumpPads,
+pendulums,
 sweepers,
 startY,
 finishLineY,
@@ -904,7 +1013,7 @@ const MAX_CARRY_BALLS = 26;
 const BALL_RESPAWN_SECONDS = 3.2;
 const SKILL_SPAWN_INTERVAL = 15;
 const FREEZE_DURATION = 5;
-const SKILL_TYPES = ['freeze', 'turbo', 'magnet', 'jackpot'];
+const SKILL_TYPES = ['freeze', 'turbo', 'magnet', 'jackpot', 'shield', 'emp', 'slowtime', 'swap'];
 const BALL_COMPOUNDS = {
 hard: { id: 'hard', name: 'Hard Court', shortDesc: 'Balanced all-rounder', speedMult: 1.0, dashCdMult: 1.0 },
 grass: { id: 'grass', name: 'Grass Court', shortDesc: '+7% top speed', speedMult: 1.07, dashCdMult: 1.05 },
@@ -964,6 +1073,15 @@ const balls = level.initialBalls.map((ball) => ({ ...ball }));
 const sweepers = level.sweepers.map((sw) => ({ ...sw }));
 const boostPads = level.boostPads.map((pad) => ({ ...pad }));
 const magnets = (level.magnets || []).map((mag) => ({ ...mag }));
+const hazards = (level.hazards || []).map((hz) => ({ ...hz }));
+const barriers = (level.barriers || []).map((br) => ({ ...br, broken: false }));
+const jumpPads = (level.jumpPads || []).map((jp) => ({ ...jp, cooldown: 0 }));
+const pendulums = (level.pendulums || []).map((pn) => ({ ...pn }));
+const isDuel = Boolean(opts.isDuel);
+const cupBotMult =
+typeof opts.cupBotMult === 'number' && Number.isFinite(opts.cupBotMult)
+? clamp(opts.cupBotMult, 0.8, 1.4)
+: 1.0;
 const tierIdx = Math.max(0, level.tierIndex || 0);
 const tierCurve =
 tierIdx < TIER_BOT_SPEED_CURVES.length
@@ -1020,6 +1138,24 @@ comboCount: 0,
 comboTimer: 0,
 feverMode: false,
 isNemesis: false,
+lavaTimer: 0,
+onHazardType: null,
+nearMissCooldowns: {},
+nearMissCount: 0,
+barriersBroken: 0,
+bonusPoints: 0,
+shieldTimer: 0,
+empFlashTimer: 0,
+slowTimeOthersTimer: 0,
+isBounty: false,
+bountyClaimed: false,
+skillBallsCollected: 0,
+snapBoostCount: 0,
+comboMaxCount: 0,
+jumpZ: 0,
+jumpTimer: 0,
+jumpDuration: 0,
+airFlips: 0,
 highestZone: 0,
 progress: 0,
 finished: false,
@@ -1029,17 +1165,18 @@ scoreCollected: 0,
 stridePhase: 0,
 });
 const archStart = Math.floor(rng() * AI_ARCHETYPES.length);
-for (let i = 0; i < 3; i++) {
+const botCount = isDuel ? 1 : 3;
+for (let i = 0; i < botCount; i++) {
 const profile = cpuProfiles[i];
 const teamIndex = i + 1;
 const archetype = AI_ARCHETYPES[(archStart + i) % AI_ARCHETYPES.length];
 const minBatch = Math.max(2, preset.botBatchRange[0] + archetype.batchDelta);
 const maxBatch = Math.max(minBatch + 1, preset.botBatchRange[1] + archetype.batchDelta);
-const isNemesis = Number(opts.nemesisId) === teamIndex;
+const isNemesis = isDuel ? true : Number(opts.nemesisId) === teamIndex;
 const speedRatio =
 customBotSpeed !== null
-? clamp(customBotSpeed + (i - 1) * 0.03, 0.25, 1.5)
-: clamp((tierCurve[i] + preset.speedOffset) * archetype.speedMult * (isNemesis ? 1.05 : 1), 0.32, 1.14);
+? clamp(customBotSpeed * cupBotMult + (i - 1) * 0.03, 0.25, 1.5)
+: clamp((tierCurve[i] + preset.speedOffset) * archetype.speedMult * cupBotMult * (isNemesis ? 1.05 : 1), 0.32, 1.18);
 racers.push({
 id: teamIndex,
 teamIndex,
@@ -1078,6 +1215,16 @@ comboCount: 0,
 comboTimer: 0,
 feverMode: false,
 isNemesis,
+jumpZ: 0,
+jumpTimer: 0,
+jumpDuration: 0,
+airFlips: 0,
+lavaTimer: 0,
+onHazardType: null,
+nearMissCooldowns: {},
+nearMissCount: 0,
+barriersBroken: 0,
+bonusPoints: 0,
 highestZone: 0,
 progress: 0,
 finished: false,
@@ -1094,9 +1241,26 @@ aiLastY: level.startY,
 aiJiggleAngle: rng() * Math.PI * 2,
 });
 }
+let pointMultiplier = 1;
+const spinPerk = opts.spinPerk || null;
+if (spinPerk === 'balls3') {
+for (let c = 0; c < 3; c++) {
+racers[0].carriedBalls.push({ value: 1, isGold: false });
+}
+racers[0].scoreCollected += 3;
+} else if (spinPerk === 'turbo3') {
+racers[0].boostTimer = Math.max(racers[0].boostTimer, 3.0);
+} else if (spinPerk === 'magnet8') {
+racers[0].magnetTimer = Math.max(racers[0].magnetTimer, 8.0);
+} else if (spinPerk === 'doublePts') {
+pointMultiplier = 2;
+}
+const bountyBotId = isDuel ? 1 : 1 + Math.floor(rng() * botCount);
+if (racers[bountyBotId]) racers[bountyBotId].isBounty = true;
 return {
 level,
 rng,
+isDuel,
 difficulty: difficultyKey,
 compoundId: compound.id,
 teamColors: paletteChoice.teamColors,
@@ -1104,12 +1268,23 @@ teamDarkColors: paletteChoice.teamDarkColors,
 playerColorId: paletteChoice.chosen.id,
 botSpeedMode: customBotSpeed !== null ? 'custom' : 'auto',
 botSpeedMultiplier: customBotSpeed,
+spinPerk,
+pointMultiplier,
+bountyBotId,
+hitStopTimer: 0,
+ballShowerDone: false,
+ballShowerTimer: 12,
+lastHumanRank: 1,
 racers,
 bridges,
 balls,
 sweepers,
 boostPads,
 magnets,
+hazards,
+barriers,
+jumpPads,
+pendulums,
 elapsedTime: 0,
 serviceCountdown: 0,
 skillSpawnTimer: SKILL_SPAWN_INTERVAL,
@@ -1169,6 +1344,17 @@ bridgeStyle: bridge.style || 'ladder',
 x: slot.x !== undefined ? slot.x : bridge.x,
 y: slot.y,
 });
+if (bridge.slots.every((s) => s.ownerTeam === racer.teamIndex)) {
+if (racer.isHuman) racer.bonusPoints = (racer.bonusPoints || 0) + 10;
+match.events.push({
+type: 'bridgeComplete',
+racerId: racer.id,
+teamIndex: racer.teamIndex,
+bridgeStyle: bridge.style || 'ladder',
+x: bridge.x,
+y: (bridge.yTop + bridge.yBottom) * 0.5,
+});
+}
 }
 function applyFreezeTarget(match, attackerId, targetId) {
 const attacker = match.racers.find((r) => r.id === attackerId);
@@ -1445,7 +1631,70 @@ if (gap > 0.15) speed *= 1.06;
 else if (gap < -0.15) speed *= 0.95;
 }
 if (racer.stunTimer > 0) speed *= 0.45;
-let vx = moveX * speed + racer.knockVx;
+if (!racer.isHuman && match.racers[0] && match.racers[0].slowTimeOthersTimer > 0) {
+speed *= 0.5;
+}
+let hazardDriftX = 0;
+let activeHazard = null;
+const hzList = match.hazards || [];
+for (let h = 0; h < hzList.length; h++) {
+const hz = hzList[h];
+if (
+Math.abs(racer.x - hz.x) <= hz.width * 0.5 &&
+Math.abs(racer.y - hz.y) <= hz.height * 0.5
+) {
+activeHazard = hz;
+break;
+}
+}
+if (activeHazard) {
+if (racer.onHazardType !== activeHazard.type && racer.isHuman) {
+match.events.push({
+type: 'hazardEnter',
+hazard: activeHazard.type,
+racerId: racer.id,
+x: racer.x,
+y: racer.y,
+});
+}
+racer.onHazardType = activeHazard.type;
+if (activeHazard.type === 'ice') {
+speed *= 1.18;
+} else if (activeHazard.type === 'sand') {
+if (racer.dashTimer <= 0 && racer.boostTimer <= 0 && racer.snapBoostTimer <= 0) {
+speed *= 0.85;
+}
+} else if (activeHazard.type === 'leaves') {
+speed *= racer.dashTimer > 0 ? 1.08 : 0.94;
+} else if (activeHazard.type === 'current') {
+hazardDriftX = (activeHazard.dir || 1) * 42;
+} else if (activeHazard.type === 'lava' && !racer.finished && !(racer.jumpZ > 12)) {
+racer.lavaTimer = (racer.lavaTimer || 0) + dt;
+if (racer.lavaTimer >= 0.9) {
+racer.lavaTimer = 0;
+if (racer.shieldTimer > 0) {
+racer.shieldTimer = 0;
+match.events.push({ type: 'shieldPop', racerId: racer.id, x: racer.x, y: racer.y });
+} else {
+racer.knockVy += 190;
+if (racer.carriedBalls.length > 0) {
+scatterCarriedBalls(match, racer, 1);
+}
+match.events.push({
+type: 'hazardHit',
+hazard: 'lava',
+racerId: racer.id,
+x: racer.x,
+y: racer.y,
+});
+}
+}
+}
+} else {
+racer.onHazardType = null;
+racer.lavaTimer = Math.max(0, (racer.lavaTimer || 0) - dt * 2);
+}
+let vx = moveX * speed + racer.knockVx + hazardDriftX;
 let vy = moveY * speed + racer.knockVy;
 const decay = Math.exp(-8 * dt);
 racer.knockVx *= decay;
@@ -1601,6 +1850,11 @@ bobPhase: match.rng() * Math.PI * 2,
 }
 function stepMatch(match, rawDt, humanInput) {
 const dt = Math.min(0.05, Math.max(0.001, rawDt));
+if (match.hitStopTimer > 0) {
+match.hitStopTimer = Math.max(0, match.hitStopTimer - dt);
+match.events = [];
+return;
+}
 match.elapsedTime += dt;
 if (match.serviceCountdown > 0) {
 match.serviceCountdown = Math.max(0, match.serviceCountdown - dt);
@@ -1608,6 +1862,34 @@ return;
 }
 match.events = [];
 const level = match.level;
+if (!match.ballShowerDone && match.elapsedTime >= match.ballShowerTimer) {
+match.ballShowerDone = true;
+const leader = match.racers[0];
+const zIdx = leader ? Math.max(0, findZoneForY(level.zones, leader.y)) : 0;
+const zone = level.zones[zIdx] || level.zones[0];
+if (zone && !match.winnerId) {
+for (let sb = 0; sb < 8; sb++) {
+const sy = Math.round(zone.yTop + 60 + match.rng() * Math.max(40, zone.height - 120));
+const bounds = getZoneXBoundsAtY(zone, sy);
+const sx = Math.round(bounds.xMin + 55 + match.rng() * Math.max(30, bounds.xMax - bounds.xMin - 110));
+match.balls.push({
+id: match.nextDroppedBallId++,
+x: sx,
+y: sy,
+homeX: sx,
+homeY: sy,
+teamIndex: -1,
+value: 1,
+isGold: true,
+isDropped: true,
+active: true,
+respawnTimer: 0,
+bobPhase: match.rng() * Math.PI * 2,
+});
+}
+match.events.push({ type: 'ballShower', x: leader ? leader.x : 0, y: leader ? leader.y : 0 });
+}
+}
 match.skillSpawnTimer -= dt;
 if (match.skillSpawnTimer <= 0) {
 match.skillSpawnTimer += SKILL_SPAWN_INTERVAL;
@@ -1648,6 +1930,18 @@ mag.respawnTimer = 0;
 }
 }
 }
+const jPads = match.jumpPads || [];
+for (let jp = 0; jp < jPads.length; jp++) {
+if (jPads[jp].cooldown > 0) jPads[jp].cooldown = Math.max(0, jPads[jp].cooldown - dt);
+}
+const pends = match.pendulums || [];
+for (let pi = 0; pi < pends.length; pi++) {
+const pn = pends[pi];
+const theta = pn.maxAngle * Math.sin(match.elapsedTime * pn.angSpeed + pn.phase);
+pn.angle = theta;
+pn.tipX = pn.pivotX + pn.armLen * Math.sin(theta);
+pn.tipY = pn.pivotY + pn.armLen * Math.cos(theta);
+}
 for (let i = 0; i < match.sweepers.length; i++) {
 const sw = match.sweepers[i];
 sw.x += sw.vx * dt;
@@ -1668,6 +1962,16 @@ if (racer.boostTimer > 0) racer.boostTimer = Math.max(0, racer.boostTimer - dt);
 if (racer.snapBoostTimer > 0) racer.snapBoostTimer = Math.max(0, racer.snapBoostTimer - dt);
 if (racer.magnetTimer > 0) racer.magnetTimer = Math.max(0, racer.magnetTimer - dt);
 if (racer.freezeTimer > 0) racer.freezeTimer = Math.max(0, racer.freezeTimer - dt);
+if (racer.shieldTimer > 0) racer.shieldTimer = Math.max(0, racer.shieldTimer - dt);
+if (racer.jumpTimer > 0) {
+racer.jumpTimer = Math.max(0, racer.jumpTimer - dt);
+const normT = racer.jumpDuration > 0 ? 1 - racer.jumpTimer / racer.jumpDuration : 1;
+racer.jumpZ = Math.max(0, 4 * normT * (1 - normT) * 46);
+} else {
+racer.jumpZ = 0;
+}
+if (racer.empFlashTimer > 0) racer.empFlashTimer = Math.max(0, racer.empFlashTimer - dt);
+if (racer.slowTimeOthersTimer > 0) racer.slowTimeOthersTimer = Math.max(0, racer.slowTimeOthersTimer - dt);
 if (racer.bumpCooldown > 0) racer.bumpCooldown = Math.max(0, racer.bumpCooldown - dt);
 if (racer.stunTimer > 0) racer.stunTimer = Math.max(0, racer.stunTimer - dt);
 if (racer.comboTimer > 0) {
@@ -1722,6 +2026,7 @@ racer.driftTimer += dt;
 } else {
 if (racer.isDrifting && racer.driftTimer >= 0.35) {
 racer.snapBoostTimer = 0.85;
+racer.snapBoostCount = (racer.snapBoostCount || 0) + 1;
 match.events.push({ type: 'snapBoost', racerId: racer.id, x: racer.x, y: racer.y });
 }
 racer.isDrifting = false;
@@ -1760,6 +2065,111 @@ rank: match.finishOrder.length,
 x: racer.x,
 y: racer.y,
 });
+}
+const barriersList = match.barriers || [];
+for (let brIdx = 0; brIdx < barriersList.length; brIdx++) {
+const br = barriersList[brIdx];
+if (br.broken) continue;
+if (
+Math.abs(racer.x - br.x) <= br.width * 0.5 + RACER_RADIUS * 0.6 &&
+Math.abs(racer.y - br.y) <= br.height * 0.5 + RACER_RADIUS * 0.7
+) {
+const freeSmash =
+racer.dashTimer > 0 ||
+racer.boostTimer > 0 ||
+racer.feverMode ||
+racer.snapBoostTimer > 0;
+if (freeSmash || racer.carriedBalls.length >= 5) {
+if (!freeSmash) racer.carriedBalls.pop();
+br.broken = true;
+racer.barriersBroken = (racer.barriersBroken || 0) + 1;
+racer.bonusPoints = (racer.bonusPoints || 0) + 30;
+racer.boostTimer = Math.max(racer.boostTimer, 0.45);
+if (racer.isHuman) match.hitStopTimer = 0.045;
+match.events.push({
+type: 'barrierBreak',
+style: br.style,
+freeSmash,
+racerId: racer.id,
+x: br.x,
+y: br.y,
+});
+} else {
+const pushDir = racer.y >= br.y ? 1 : -1;
+racer.y = br.y + pushDir * (br.height * 0.5 + RACER_RADIUS * 0.75 + 2);
+racer.knockVy = pushDir * 160;
+}
+}
+}
+if (racer.isHuman && !racer.finished) {
+if (!racer.nearMissCooldowns) racer.nearMissCooldowns = {};
+for (const key in racer.nearMissCooldowns) {
+racer.nearMissCooldowns[key] = Math.max(0, racer.nearMissCooldowns[key] - dt);
+}
+for (let rIdx = 0; rIdx < match.racers.length; rIdx++) {
+const other = match.racers[rIdx];
+if (other.id === racer.id || other.finished) continue;
+const dist = Math.hypot(racer.x - other.x, racer.y - other.y);
+if (
+dist >= RACER_RADIUS * 2.05 &&
+dist <= RACER_RADIUS * 3.85 &&
+!(racer.nearMissCooldowns[other.id] > 0)
+) {
+racer.nearMissCooldowns[other.id] = 1.6;
+racer.nearMissCount = (racer.nearMissCount || 0) + 1;
+racer.bonusPoints = (racer.bonusPoints || 0) + 15;
+racer.boostTimer = Math.max(racer.boostTimer, 0.35);
+match.events.push({
+type: 'nearMiss',
+racerId: racer.id,
+x: racer.x,
+y: racer.y,
+rivalX: other.x,
+rivalY: other.y,
+});
+}
+}
+}
+if (!racer.finished && racer.jumpTimer <= 0) {
+for (let jpi = 0; jpi < jPads.length; jpi++) {
+const pad = jPads[jpi];
+if (pad.cooldown > 0) continue;
+if (Math.hypot(racer.x - pad.x, racer.y - pad.y) <= pad.radius + RACER_RADIUS * 0.65) {
+pad.cooldown = 4.0;
+racer.jumpDuration = 0.72;
+racer.jumpTimer = 0.72;
+racer.jumpZ = 6;
+racer.airFlips = (racer.airFlips || 0) + 1;
+racer.bonusPoints = (racer.bonusPoints || 0) + 15;
+racer.boostTimer = Math.max(racer.boostTimer, 0.75);
+match.events.push({ type: 'airFlip', racerId: racer.id, x: pad.x, y: pad.y });
+break;
+}
+}
+}
+if (!racer.finished && racer.jumpZ <= 12 && racer.bumpCooldown <= 0) {
+for (let pni = 0; pni < pends.length; pni++) {
+const pn = pends[pni];
+const dx = racer.x - pn.tipX;
+const dy = racer.y - pn.tipY;
+const dist = Math.hypot(dx, dy);
+if (dist < RACER_RADIUS + pn.radius) {
+if (racer.shieldTimer > 0) {
+racer.shieldTimer = 0;
+racer.bumpCooldown = 0.7;
+match.events.push({ type: 'shieldPop', racerId: racer.id, x: racer.x, y: racer.y });
+} else {
+const nx = dist > 0.01 ? dx / dist : 1;
+const ny = dist > 0.01 ? dy / dist : 0;
+racer.knockVx = nx * 240;
+racer.knockVy = ny * 240;
+racer.stunTimer = 0.28;
+racer.bumpCooldown = 0.75;
+match.events.push({ type: 'bump', racerId: racer.id, x: racer.x, y: racer.y });
+}
+break;
+}
+}
 }
 for (let p = 0; p < match.boostPads.length; p++) {
 const pad = match.boostPads[p];
@@ -1820,6 +2230,7 @@ if (dist <= BALL_PICKUP_RADIUS) {
 ball.active = false;
 ball.respawnTimer = BALL_RESPAWN_SECONDS;
 if (ball.isSkill) {
+racer.skillBallsCollected = (racer.skillBallsCollected || 0) + 1;
 if (ball.skillType === 'freeze') {
 if (racer.isHuman) {
 racer.pendingFreezeCharges += 1;
@@ -1847,6 +2258,51 @@ match.events.push({ type: 'boost', racerId: racer.id, x: ball.x, y: ball.y });
 } else if (ball.skillType === 'magnet') {
 racer.magnetTimer = Math.max(racer.magnetTimer, (racer.magnetDuration || 4.2) + 0.8);
 match.events.push({ type: 'magnet', racerId: racer.id, x: ball.x, y: ball.y });
+} else if (ball.skillType === 'shield') {
+racer.shieldTimer = 6.0;
+match.events.push({ type: 'shieldOn', racerId: racer.id, x: ball.x, y: ball.y });
+} else if (ball.skillType === 'emp') {
+racer.empFlashTimer = 0.38;
+for (let eIdx = 0; eIdx < match.racers.length; eIdx++) {
+const rival = match.racers[eIdx];
+if (rival.id === racer.id || rival.finished) continue;
+if (Math.hypot(rival.x - racer.x, rival.y - racer.y) <= 180) {
+rival.stunTimer = Math.max(rival.stunTimer, 1.5);
+rival.boostTimer = 0;
+rival.magnetTimer = 0;
+}
+}
+match.events.push({ type: 'empBlast', racerId: racer.id, x: racer.x, y: racer.y });
+} else if (ball.skillType === 'slowtime') {
+if (racer.isHuman) {
+racer.slowTimeOthersTimer = 4.0;
+}
+match.events.push({ type: 'slowTime', racerId: racer.id, x: ball.x, y: ball.y });
+} else if (ball.skillType === 'swap') {
+const ahead = match.racers
+.filter((cand) => cand.id !== racer.id && !cand.finished && cand.y < racer.y)
+.sort((a, b) => b.y - a.y);
+const pool = ahead.length > 0 ? ahead : match.racers.filter((cand) => cand.id !== racer.id && !cand.finished);
+if (pool.length > 0) {
+const target = pool[0];
+const tx = target.x;
+const ty = target.y;
+target.x = racer.x;
+target.y = racer.y;
+racer.x = tx;
+racer.y = ty;
+racer.bumpCooldown = Math.max(racer.bumpCooldown, 0.45);
+target.bumpCooldown = Math.max(target.bumpCooldown, 0.45);
+match.events.push({
+type: 'swapPosition',
+racerId: racer.id,
+targetId: target.id,
+x: racer.x,
+y: racer.y,
+rivalX: target.x,
+rivalY: target.y,
+});
+}
 } else if (ball.skillType === 'jackpot') {
 const addCount = Math.min(4, MAX_CARRY_BALLS - racer.carriedBalls.length);
 for (let c = 0; c < addCount; c++) {
@@ -1876,8 +2332,8 @@ isGold: ball.isGold,
 });
 }
 racer.scoreCollected += addCount;
-racer.comboCount = racer.comboTimer > 0 ? Math.min(9, racer.comboCount + 1) : 1;
-racer.comboTimer = 1.8;
+racer.comboCount = racer.comboTimer > 0 ? Math.min(8, racer.comboCount + 1) : 1;
+racer.comboTimer = 2.6;
 match.events.push({
 type: 'pickup',
 racerId: racer.id,
@@ -1888,6 +2344,17 @@ combo: racer.comboCount,
 x: ball.x,
 y: ball.y,
 });
+if (racer.comboCount === 8 && racer.isHuman) {
+racer.comboMaxCount = (racer.comboMaxCount || 0) + 1;
+racer.bonusPoints = (racer.bonusPoints || 0) + 25;
+racer.boostTimer = Math.max(racer.boostTimer, 0.8);
+match.events.push({
+type: 'comboMax',
+racerId: racer.id,
+x: racer.x,
+y: racer.y,
+});
+}
 }
 }
 }
@@ -1934,33 +2401,72 @@ b.x += nx * overlap;
 b.y += ny * overlap;
 if (a.bumpCooldown <= 0 && b.bumpCooldown <= 0) {
 if (a.carriedBalls.length > b.carriedBalls.length && b.carriedBalls.length > 0) {
+if (b.shieldTimer > 0) {
+b.shieldTimer = 0;
+b.bumpCooldown = 0.8;
+match.events.push({ type: 'shieldPop', racerId: b.id, x: b.x, y: b.y });
+continue;
+}
 const stolen = a.carriedBalls.length < MAX_CARRY_BALLS ? b.carriedBalls.pop() : null;
 if (stolen) {
 a.carriedBalls.push({ value: 1, isGold: Boolean(stolen.isGold) });
 a.scoreCollected += 1;
+if (a.isHuman && b.isBounty && !a.bountyClaimed) {
+a.bountyClaimed = true;
+a.bonusPoints = (a.bonusPoints || 0) + 50;
+match.events.push({ type: 'bountyClaimed', racerId: a.id, x: b.x, y: b.y });
+}
 }
 b.bumpCooldown = 0.9;
 b.stunTimer = 0.35;
 b.knockVx = nx * 290;
 b.knockVy = ny * 290;
 if (b.carriedBalls.length > 0) scatterCarriedBalls(match, b, b.carriedBalls.length);
+if (a.isHuman || b.isHuman) match.hitStopTimer = 0.045;
 match.events.push({ type: 'bump', racerId: b.id, byId: a.id, stolen: stolen ? 1 : 0, x: b.x, y: b.y });
 } else if (b.carriedBalls.length > a.carriedBalls.length && a.carriedBalls.length > 0) {
+if (a.shieldTimer > 0) {
+a.shieldTimer = 0;
+a.bumpCooldown = 0.8;
+match.events.push({ type: 'shieldPop', racerId: a.id, x: a.x, y: a.y });
+continue;
+}
 const stolen = b.carriedBalls.length < MAX_CARRY_BALLS ? a.carriedBalls.pop() : null;
 if (stolen) {
 b.carriedBalls.push({ value: 1, isGold: Boolean(stolen.isGold) });
 b.scoreCollected += 1;
+if (b.isHuman && a.isBounty && !b.bountyClaimed) {
+b.bountyClaimed = true;
+b.bonusPoints = (b.bonusPoints || 0) + 50;
+match.events.push({ type: 'bountyClaimed', racerId: b.id, x: a.x, y: a.y });
+}
 }
 a.bumpCooldown = 0.9;
 a.stunTimer = 0.35;
 a.knockVx = -nx * 290;
 a.knockVy = -ny * 290;
 if (a.carriedBalls.length > 0) scatterCarriedBalls(match, a, a.carriedBalls.length);
+if (a.isHuman || b.isHuman) match.hitStopTimer = 0.045;
 match.events.push({ type: 'bump', racerId: a.id, byId: b.id, stolen: stolen ? 1 : 0, x: a.x, y: a.y });
 }
 }
 }
 }
+}
+const liveStandings = getStandings(match);
+const liveHumanRank = liveStandings.findIndex((r) => r.isHuman) + 1;
+if (liveHumanRank > 0 && match.elapsedTime > 1.2) {
+if (liveHumanRank < (match.lastHumanRank || 4)) {
+match.events.push({
+type: 'overtake',
+racerId: 0,
+oldRank: match.lastHumanRank,
+newRank: liveHumanRank,
+x: match.racers[0].x,
+y: match.racers[0].y,
+});
+}
+match.lastHumanRank = liveHumanRank;
 }
 }
 function getStandings(match) {
@@ -2408,6 +2914,141 @@ fanfare.forEach(function (f, idx) {
 playTone(f, f * 1.03, 0.32, 'triangle', 0.32, idx * 0.1);
 });
 },
+playComboNote: function (step) {
+const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25];
+const idx = Math.max(0, Math.min(scale.length - 1, (Math.floor(Number(step) || 1) - 1)));
+const freq = scale[idx];
+playTone(freq, freq * 1.01, 0.14, 'triangle', 0.24, 0);
+if (idx === scale.length - 1) {
+playTone(freq * 1.25, freq * 1.5, 0.22, 'sine', 0.26, 0.06);
+}
+},
+playBarrierBreak: function () {
+playTone(190, 62, 0.18, 'sawtooth', 0.28, 0);
+playTone(540, 210, 0.11, 'square', 0.16, 0.02);
+},
+playNearMiss: function () {
+if (muted) return;
+const c = ensureContext();
+if (!c || !masterGain) return;
+try {
+const duration = 0.22;
+const n = Math.floor(c.sampleRate * duration);
+const buf = c.createBuffer(1, n, c.sampleRate);
+const data = buf.getChannelData(0);
+for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
+const src = c.createBufferSource();
+src.buffer = buf;
+const filter = c.createBiquadFilter();
+filter.type = 'bandpass';
+filter.frequency.setValueAtTime(900, c.currentTime);
+filter.frequency.exponentialRampToValueAtTime(3600, c.currentTime + duration);
+filter.Q.value = 1.6;
+const g = c.createGain();
+g.gain.setValueAtTime(0.22, c.currentTime);
+g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + duration);
+src.connect(filter);
+filter.connect(g);
+g.connect(masterGain);
+src.start();
+src.stop(c.currentTime + duration + 0.02);
+} catch (_err) {
+}
+},
+playHazard: function (type) {
+if (type === 'ice') playTone(760, 1280, 0.18, 'sine', 0.14);
+else if (type === 'lava') playTone(210, 88, 0.22, 'sawtooth', 0.22);
+else if (type === 'sand') playTone(165, 110, 0.12, 'triangle', 0.1);
+else if (type === 'current') playTone(340, 510, 0.14, 'sine', 0.1);
+},
+playSpinTick: function () {
+playTone(680, 520, 0.04, 'square', 0.1);
+},
+playShieldPop: function () {
+playTone(620, 1240, 0.16, 'sine', 0.22);
+},
+playEmp: function () {
+playTone(420, 72, 0.3, 'sawtooth', 0.28);
+playTone(980, 180, 0.22, 'square', 0.16, 0.04);
+},
+playSlowTime: function () {
+playTone(540, 180, 0.35, 'triangle', 0.26);
+},
+playOvertake: function () {
+playTone(523, 784, 0.14, 'triangle', 0.24, 0);
+playTone(784, 1046, 0.16, 'sine', 0.22, 0.06);
+},
+playBallShower: function () {
+[523, 659, 784, 988].forEach(function (f, i) {
+playTone(f, f * 1.1, 0.11, 'sine', 0.18, i * 0.055);
+});
+},
+playUnlockFanfare: function () {
+[523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+playTone(f, f * 1.02, 0.22, 'triangle', 0.26, i * 0.09);
+});
+},
+playSwap: function () {
+playTone(320, 960, 0.16, 'sine', 0.24, 0);
+playTone(960, 420, 0.14, 'triangle', 0.2, 0.07);
+},
+playBridgeComplete: function () {
+[587.33, 783.99, 1046.5].forEach(function (f, i) {
+playTone(f, f * 1.03, 0.18, 'triangle', 0.22, i * 0.055);
+});
+},
+playJumpLaunch: function () {
+playTone(260, 880, 0.24, 'sine', 0.24, 0);
+playTone(420, 1120, 0.2, 'triangle', 0.16, 0.05);
+},
+startAmbience: function (theme) {
+if (muted) return;
+const c = ensureContext();
+if (!c || !masterGain) return;
+try {
+if (this._ambSrc) {
+try { this._ambSrc.stop(); } catch (_e) {}
+this._ambSrc = null;
+}
+const len = c.sampleRate * 2;
+const buf = c.createBuffer(1, len, c.sampleRate);
+const data = buf.getChannelData(0);
+for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+const src = c.createBufferSource();
+src.buffer = buf;
+src.loop = true;
+const filter = c.createBiquadFilter();
+if (theme === 'beach' || theme === 'underwater') {
+filter.type = 'lowpass';
+filter.frequency.value = 340;
+} else if (theme === 'ice' || theme === 'mountain') {
+filter.type = 'bandpass';
+filter.frequency.value = 1150;
+filter.Q.value = 3.2;
+} else if (theme === 'fire') {
+filter.type = 'bandpass';
+filter.frequency.value = 620;
+filter.Q.value = 1.6;
+} else {
+filter.type = 'lowpass';
+filter.frequency.value = 520;
+}
+const g = c.createGain();
+g.gain.value = 0.032;
+src.connect(filter);
+filter.connect(g);
+g.connect(masterGain);
+src.start();
+this._ambSrc = src;
+} catch (_err) {
+}
+},
+stopAmbience: function () {
+if (this._ambSrc) {
+try { this._ambSrc.stop(); } catch (_e) {}
+this._ambSrc = null;
+}
+},
 playCrowdCheer: function () {
 if (muted) return;
 const c = ensureContext();
@@ -2573,6 +3214,59 @@ const trailCanvas = typeof document !== 'undefined' ? document.createElement('ca
 const trailCtx = trailCanvas ? trailCanvas.getContext('2d') : null;
 let trailArenaW = 0;
 let trailArenaH = 0;
+const biomePatternCache = {};
+function getBiomePattern(theme) {
+if (typeof document === 'undefined' || !ctx.createPattern) return null;
+if (biomePatternCache[theme] !== undefined) return biomePatternCache[theme];
+const patCanvas = document.createElement('canvas');
+patCanvas.width = 64;
+patCanvas.height = 64;
+const pctx = patCanvas.getContext('2d');
+if (!pctx) {
+biomePatternCache[theme] = null;
+return null;
+}
+if (theme === 'forest' || theme === 'land') {
+pctx.fillStyle = 'rgba(255, 255, 255, 0.045)';
+pctx.fillRect(0, 0, 32, 64);
+} else if (theme === 'desert' || theme === 'beach') {
+pctx.strokeStyle = 'rgba(255, 245, 200, 0.08)';
+pctx.lineWidth = 2;
+pctx.beginPath();
+pctx.moveTo(0, 20);
+pctx.quadraticCurveTo(32, 4, 64, 20);
+pctx.moveTo(0, 52);
+pctx.quadraticCurveTo(32, 36, 64, 52);
+pctx.stroke();
+} else if (theme === 'ice' || theme === 'mountain') {
+pctx.strokeStyle = 'rgba(224, 242, 254, 0.09)';
+pctx.lineWidth = 1.5;
+pctx.beginPath();
+pctx.moveTo(0, 32);
+pctx.lineTo(32, 0);
+pctx.lineTo(64, 32);
+pctx.lineTo(32, 64);
+pctx.closePath();
+pctx.stroke();
+} else if (theme === 'fire') {
+pctx.strokeStyle = 'rgba(251, 146, 60, 0.11)';
+pctx.lineWidth = 1.6;
+pctx.beginPath();
+pctx.moveTo(8, 0);
+pctx.lineTo(26, 26);
+pctx.lineTo(18, 46);
+pctx.lineTo(44, 64);
+pctx.stroke();
+} else {
+pctx.strokeStyle = 'rgba(186, 230, 253, 0.08)';
+pctx.lineWidth = 1.5;
+pctx.beginPath();
+pctx.arc(32, 32, 18, 0, Math.PI * 2);
+pctx.stroke();
+}
+biomePatternCache[theme] = ctx.createPattern(patCanvas, 'repeat');
+return biomePatternCache[theme];
+}
 let cameraY = 0;
 let cameraInitialized = false;
 let shakeTimer = 0;
@@ -2684,6 +3378,63 @@ spawnBurst(ev.x, ev.y, '#FDE047', 10);
 spawnLabel(ev.x, ev.y - 18, ev.skillType.toUpperCase() + ' BALL!', '#FEF08A');
 } else if (ev.type === 'zoneEnter' && ev.racerId === 0) {
 spawnLabel(ev.x, ev.y - 24, 'STAGE CLEAR!', '#D4F023');
+} else if (ev.type === 'barrierBreak') {
+spawnBurst(ev.x, ev.y, ev.style === 'ice' ? '#BAE6FD' : '#F59E0B', 14);
+if (ev.racerId === 0) {
+spawnLabel(ev.x, ev.y - 18, ev.freeSmash ? 'SMASH! +30' : 'CRUSH! +30', '#FCD34D');
+triggerShake(4.8, 0.11);
+}
+} else if (ev.type === 'nearMiss' && ev.racerId === 0) {
+spawnBurst((ev.x + ev.rivalX) * 0.5, (ev.y + ev.rivalY) * 0.5, '#67E8F9', 9);
+spawnLabel(ev.x, ev.y - 20, 'CLOSE PASS! +15', '#67E8F9');
+} else if (ev.type === 'hazardHit' && ev.hazard === 'lava') {
+spawnBurst(ev.x, ev.y, '#FB923C', 12);
+if (ev.racerId === 0) {
+spawnLabel(ev.x, ev.y - 20, 'LAVA BURN!', '#F97316');
+triggerShake(4.0, 0.1);
+}
+} else if (ev.type === 'comboMax' && ev.racerId === 0) {
+spawnBurst(ev.x, ev.y, '#FDE047', 16);
+spawnLabel(ev.x, ev.y - 28, 'ON FIRE! x8 +25', '#FEF08A');
+triggerShake(3.2, 0.08);
+} else if (ev.type === 'shieldOn' && ev.racerId === 0) {
+spawnBurst(ev.x, ev.y, '#38BDF8', 12);
+spawnLabel(ev.x, ev.y - 18, 'SHIELD 6s!', '#7DD3FC');
+} else if (ev.type === 'shieldPop') {
+spawnBurst(ev.x, ev.y, '#BAE6FD', 14);
+spawnLabel(ev.x, ev.y - 18, 'BLOCKED!', '#E0F2FE');
+} else if (ev.type === 'empBlast') {
+spawnBurst(ev.x, ev.y, '#A855F7', 18);
+spawnLabel(ev.x, ev.y - 22, 'EMP SHOCKWAVE!', '#D8B4FE');
+triggerShake(5.0, 0.12);
+} else if (ev.type === 'slowTime' && ev.racerId === 0) {
+spawnBurst(ev.x, ev.y, '#60A5FA', 14);
+spawnLabel(ev.x, ev.y - 22, 'SLOW-TIME 4s!', '#BFDBFE');
+} else if (ev.type === 'bountyClaimed' && ev.racerId === 0) {
+spawnBurst(ev.x, ev.y, '#FACC15', 16);
+spawnLabel(ev.x, ev.y - 24, 'BOUNTY +50!', '#FEF08A');
+} else if (ev.type === 'ballShower') {
+spawnLabel(ev.x, ev.y - 36, 'BALL SHOWER!', '#FFE047');
+} else if (ev.type === 'overtake' && ev.racerId === 0) {
+spawnLabel(ev.x, ev.y - 32, `OVERTAKE! #${ev.oldRank} → #${ev.newRank}`, '#FDE047');
+} else if (ev.type === 'swapPosition') {
+spawnBurst(ev.x, ev.y, '#FF2E93', 14);
+spawnBurst(ev.rivalX, ev.rivalY, '#00E5FF', 14);
+if (ev.racerId === 0) {
+spawnLabel(ev.x, ev.y - 24, 'SWAP!', '#FF77B7');
+triggerShake(4.2, 0.1);
+}
+} else if (ev.type === 'bridgeComplete') {
+spawnBurst(ev.x, ev.y, '#FFD700', 18);
+if (ev.racerId === 0) {
+spawnLabel(ev.x, ev.y - 26, 'BRIDGE COMPLETE! +10', '#FFE047');
+}
+} else if (ev.type === 'airFlip') {
+spawnBurst(ev.x, ev.y, '#00E5FF', 14);
+if (ev.racerId === 0) {
+spawnLabel(ev.x, ev.y - 24, 'AIR FLIP! +15', '#67E8F9');
+triggerShake(3.2, 0.08);
+}
 }
 }
 }
@@ -2930,12 +3681,22 @@ function drawCourtZone(zone, palette, isFinish, startY, finishLineY, time) {
 const w = zone.xMax - zone.xMin;
 const h = zone.yBottom - zone.yTop;
 const getBounds = root.TennisRace.getZoneXBoundsAtY;
+ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+traceZonePolygon(zone, 11, 24);
+ctx.fill();
 ctx.fillStyle = palette.border;
-traceZonePolygon(zone, 9, 13);
+traceZonePolygon(zone, 9, 17);
 ctx.fill();
 ctx.fillStyle = palette.apron;
 traceZonePolygon(zone, 9, -2);
 ctx.fill();
+ctx.save();
+ctx.strokeStyle = palette.line;
+ctx.globalAlpha = 0.42;
+ctx.lineWidth = 2.6;
+traceZonePolygon(zone, 9, -2);
+ctx.stroke();
+ctx.restore();
 ctx.save();
 traceZonePolygon(zone, 0, 0);
 ctx.clip();
@@ -3406,9 +4167,10 @@ ctx.stroke();
 }
 ctx.restore();
 }
+const jumpScale = Math.max(0.45, 1 - (racer.jumpZ || 0) / 90);
 ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
 ctx.beginPath();
-ctx.ellipse(x, y + 14, 17, 8, 0, 0, Math.PI * 2);
+ctx.ellipse(x, y + 14, 17 * jumpScale, 8 * jumpScale, 0, 0, Math.PI * 2);
 ctx.fill();
 if (racer.magnetTimer > 0) {
 ctx.strokeStyle = 'rgba(56, 189, 248, 0.45)';
@@ -3479,6 +4241,54 @@ ctx.beginPath();
 ctx.arc(x, y, 15, 0, Math.PI * 2);
 ctx.stroke();
 ctx.restore();
+if (racer.shieldTimer > 0) {
+ctx.save();
+ctx.fillStyle = 'rgba(56, 189, 248, 0.18)';
+ctx.strokeStyle = 'rgba(125, 211, 252, 0.88)';
+ctx.lineWidth = 2.6;
+ctx.beginPath();
+ctx.arc(x, y, 25 + Math.sin(time * 8) * 1.5, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.restore();
+}
+if (racer.empFlashTimer > 0) {
+const p = 1 - racer.empFlashTimer / 0.38;
+ctx.save();
+ctx.strokeStyle = `rgba(192, 132, 252, ${(1 - p).toFixed(2)})`;
+ctx.lineWidth = 5 * (1 - p) + 1;
+ctx.beginPath();
+ctx.arc(x, y, 22 + p * 165, 0, Math.PI * 2);
+ctx.stroke();
+ctx.restore();
+}
+if (racer.isHuman && racer.trailMode && racer.trailMode !== 'classic') {
+if (racer.trailMode === 'fire' && Math.random() < 0.65) {
+spawnBurst(x, y + 10, Math.random() < 0.5 ? '#FB923C' : '#FACC15', 1);
+} else if (racer.trailMode === 'rainbow' && Math.random() < 0.7) {
+spawnBurst(x, y + 10, `hsl(${Math.floor((time * 240) % 360)}, 95%, 62%)`, 1);
+} else if (racer.trailMode === 'lightning' && Math.random() < 0.55) {
+ctx.save();
+ctx.strokeStyle = '#67E8F9';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.moveTo(x, y + 8);
+ctx.lineTo(x + (Math.random() - 0.5) * 20, y + 22);
+ctx.lineTo(x + (Math.random() - 0.5) * 14, y + 34);
+ctx.stroke();
+ctx.restore();
+} else if (racer.trailMode === 'stars') {
+ctx.save();
+ctx.fillStyle = '#FEF08A';
+for (let st = 0; st < 3; st++) {
+const ang = time * 4.2 + (st * Math.PI * 2) / 3;
+ctx.beginPath();
+ctx.arc(x + Math.cos(ang) * 22, y + Math.sin(ang) * 14, 3.2, 0, Math.PI * 2);
+ctx.fill();
+}
+ctx.restore();
+}
+}
 if (racer.drafting) {
 ctx.save();
 ctx.strokeStyle = 'rgba(125, 211, 252, 0.72)';
@@ -3562,7 +4372,7 @@ ctx.fillText(`×${stackCount}`, x, labelBaseY - 2);
 const plateY = stackCount > 0 ? labelBaseY - 24 : y - 29;
 const displayLabel = racer.isHuman
 ? 'YOU'
-: `${racer.isNemesis ? '⚡ ' : ''}${racer.shortTag} · ${racer.name}`;
+: `${racer.isBounty ? '🎯 ' : ''}${racer.isNemesis ? '⚡ ' : ''}${racer.shortTag} · ${racer.name}`;
 ctx.font = '700 11px "Segoe UI", system-ui, sans-serif';
 const textW = ctx.measureText(displayLabel).width + 14;
 ctx.fillStyle = racer.isHuman ? 'rgba(20, 34, 12, 0.94)' : 'rgba(13, 21, 32, 0.88)';
@@ -3673,6 +4483,7 @@ const offsetX = (viewW - level.arenaWidth * scale) * 0.5;
 ctx.translate(offsetX + shakeX, -cameraY * scale + shakeY);
 ctx.scale(scale, scale);
 drawCanyonAtmosphere(match, palette, viewW, viewH, scale, cameraY);
+const courtPattern = getBiomePattern(level.theme);
 for (let z = 0; z < level.zones.length; z++) {
 const zone = level.zones[z];
 drawCourtZone(
@@ -3683,6 +4494,12 @@ level.startY,
 level.finishLineY,
 t
 );
+if (courtPattern) {
+ctx.save();
+ctx.fillStyle = courtPattern;
+ctx.fillRect(zone.xMin, zone.yTop, zone.xMax - zone.xMin, zone.yBottom - zone.yTop);
+ctx.restore();
+}
 const crowdPalette = ['#FDE047', '#38BDF8', '#FB7185', '#A3E635', '#F8FAFC'];
 for (let c = 0; c < 6; c++) {
 const cy = zone.yTop + 26 + ((zone.yBottom - zone.yTop - 52) * c) / 5;
@@ -3696,6 +4513,34 @@ ctx.beginPath();
 ctx.arc(b.xMin - 16, cy - hop, 3.6, 0, Math.PI * 2);
 ctx.arc(b.xMax + 16, cy - hop, 3.6, 0, Math.PI * 2);
 ctx.fill();
+if (c % 2 === 1) {
+const sway = Math.sin(t * 2.4 + c + z) * 4;
+const pxL = b.xMin - 38;
+const pxR = b.xMax + 38;
+ctx.save();
+ctx.fillStyle =
+level.theme === 'beach'
+? '#22C55E'
+: level.theme === 'desert'
+? '#15803D'
+: level.theme === 'ice' || level.theme === 'mountain'
+? '#7DD3FC'
+: level.theme === 'fire'
+? '#FB923C'
+: level.theme === 'underwater'
+? '#F43F5E'
+: '#16A34A';
+ctx.beginPath();
+ctx.arc(pxL + sway, cy - 10, 9, 0, Math.PI * 2);
+ctx.arc(pxR - sway, cy - 10, 9, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+ctx.beginPath();
+ctx.arc(pxL + sway - 2, cy - 13, 3.2, 0, Math.PI * 2);
+ctx.arc(pxR - sway - 2, cy - 13, 3.2, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+}
 }
 }
 if (trailCanvas && (trailArenaW !== level.arenaWidth || trailArenaH !== level.totalHeight)) {
@@ -3722,6 +4567,117 @@ ctx.textBaseline = 'middle';
 ctx.fillText('FINISH', level.podiumX, level.podiumY);
 ctx.restore();
 drawBoostPads(match, t);
+if (match.jumpPads && match.jumpPads.length > 0) {
+for (let ji = 0; ji < match.jumpPads.length; ji++) {
+const jp = match.jumpPads[ji];
+const ready = !(jp.cooldown > 0);
+ctx.save();
+ctx.globalAlpha = ready ? 1 : 0.4;
+ctx.fillStyle = 'rgba(0, 229, 255, 0.28)';
+ctx.strokeStyle = '#00E5FF';
+ctx.lineWidth = 2.6;
+ctx.beginPath();
+ctx.arc(jp.x, jp.y, jp.radius + (ready ? Math.sin(t * 7 + ji) * 2.5 : 0), 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = '#E0F2FE';
+ctx.font = '900 8.5px "Segoe UI", system-ui, sans-serif';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText('JUMP', jp.x, jp.y + 0.5);
+ctx.restore();
+}
+}
+if (match.pendulums && match.pendulums.length > 0) {
+for (let pi = 0; pi < match.pendulums.length; pi++) {
+const pn = match.pendulums[pi];
+ctx.save();
+ctx.strokeStyle = '#CBD5E1';
+ctx.lineWidth = 5;
+ctx.beginPath();
+ctx.moveTo(pn.pivotX, pn.pivotY);
+ctx.lineTo(pn.tipX, pn.tipY);
+ctx.stroke();
+ctx.fillStyle = '#475569';
+ctx.beginPath();
+ctx.arc(pn.pivotX, pn.pivotY, 8, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = '#FF2E93';
+ctx.strokeStyle = '#FFFFFF';
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+ctx.arc(pn.tipX, pn.tipY, pn.radius, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.restore();
+}
+}
+if (match.hazards && match.hazards.length > 0) {
+for (let h = 0; h < match.hazards.length; h++) {
+const hz = match.hazards[h];
+const hx = hz.x - hz.width * 0.5;
+const hy = hz.y - hz.height * 0.5;
+ctx.save();
+if (hz.type === 'ice') {
+ctx.fillStyle = 'rgba(125, 211, 252, 0.34)';
+ctx.strokeStyle = 'rgba(224, 242, 254, 0.72)';
+} else if (hz.type === 'sand') {
+ctx.fillStyle = 'rgba(217, 179, 108, 0.42)';
+ctx.strokeStyle = 'rgba(245, 208, 130, 0.65)';
+} else if (hz.type === 'lava') {
+const pulse = 0.42 + Math.sin(t * 6 + hz.id) * 0.12;
+ctx.fillStyle = `rgba(249, 115, 22, ${pulse.toFixed(2)})`;
+ctx.strokeStyle = 'rgba(254, 215, 170, 0.85)';
+} else if (hz.type === 'current') {
+ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+ctx.strokeStyle = 'rgba(186, 230, 253, 0.6)';
+} else {
+ctx.fillStyle = 'rgba(74, 222, 128, 0.24)';
+ctx.strokeStyle = 'rgba(167, 243, 208, 0.55)';
+}
+ctx.lineWidth = 2;
+drawRoundedRect(hx, hy, hz.width, hz.height, 14);
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = 'rgba(255, 255, 255, 0.82)';
+ctx.font = '800 9px "Segoe UI", system-ui, sans-serif';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+const tag =
+hz.type === 'ice'
+? 'SLIP +'
+: hz.type === 'sand'
+? 'SAND'
+: hz.type === 'lava'
+? 'LAVA!'
+: hz.type === 'current'
+? (hz.dir > 0 ? 'FLOW >>' : '<< FLOW')
+: 'LEAVES';
+ctx.fillText(tag, hz.x, hz.y);
+ctx.restore();
+}
+}
+if (match.barriers && match.barriers.length > 0) {
+for (let bi = 0; bi < match.barriers.length; bi++) {
+const br = match.barriers[bi];
+if (br.broken) continue;
+const bx = br.x - br.width * 0.5;
+const by = br.y - br.height * 0.5;
+ctx.save();
+ctx.fillStyle = br.style === 'ice' ? '#38BDF8' : '#B45309';
+ctx.strokeStyle = br.style === 'ice' ? '#E0F2FE' : '#FDE68A';
+ctx.lineWidth = 2.2;
+drawRoundedRect(bx, by, br.width, br.height, 6);
+ctx.fill();
+ctx.stroke();
+ctx.fillStyle = '#FFFFFF';
+ctx.font = '800 8.5px "Segoe UI", system-ui, sans-serif';
+ctx.textAlign = 'center';
+ctx.textBaseline = 'middle';
+ctx.fillText('5+ / DASH', br.x, br.y + 0.5);
+ctx.restore();
+}
+}
 drawMagnets(match, t);
 drawBridges(match, palette, colors, darkColors);
 for (let i = 0; i < match.balls.length; i++) {
@@ -3734,6 +4690,10 @@ freeze: { fill: '#38BDF8', aura: 'rgba(186, 230, 253, 0.85)', tag: 'FREEZE' },
 turbo: { fill: '#FB923C', aura: 'rgba(254, 240, 138, 0.85)', tag: 'TURBO' },
 magnet: { fill: '#818CF8', aura: 'rgba(199, 210, 254, 0.85)', tag: 'MAGNET' },
 jackpot: { fill: '#F472B6', aura: 'rgba(253, 224, 71, 0.88)', tag: '+4 BALLS' },
+shield: { fill: '#06B6D4', aura: 'rgba(165, 243, 252, 0.9)', tag: 'SHIELD' },
+emp: { fill: '#A855F7', aura: 'rgba(216, 180, 254, 0.9)', tag: 'EMP' },
+slowtime: { fill: '#2563EB', aura: 'rgba(191, 219, 254, 0.9)', tag: 'SLOW' },
+swap: { fill: '#FF2E93', aura: 'rgba(0, 229, 255, 0.92)', tag: 'SWAP' },
 };
 const cfg = skillColors[ball.skillType] || skillColors.freeze;
 ctx.save();
@@ -3850,6 +4810,69 @@ ctx.fill();
 ctx.restore();
 }
 drawWeatherOverlay(level.theme, t, viewW, viewH);
+ctx.save();
+const rayGrad = ctx.createLinearGradient(viewW * 0.15, 0, viewW * 0.45, viewH * 0.72);
+rayGrad.addColorStop(0, 'rgba(255, 250, 210, 0.08)');
+rayGrad.addColorStop(1, 'rgba(255, 250, 210, 0)');
+ctx.fillStyle = rayGrad;
+ctx.beginPath();
+ctx.moveTo(viewW * 0.08, 0);
+ctx.lineTo(viewW * 0.34, 0);
+ctx.lineTo(viewW * 0.62, viewH);
+ctx.lineTo(viewW * 0.22, viewH);
+ctx.closePath();
+ctx.fill();
+const vig = ctx.createRadialGradient(viewW * 0.5, viewH * 0.5, Math.min(viewW, viewH) * 0.34, viewW * 0.5, viewH * 0.5, Math.hypot(viewW, viewH) * 0.62);
+vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+vig.addColorStop(1, 'rgba(4, 10, 24, 0.32)');
+ctx.fillStyle = vig;
+ctx.fillRect(0, 0, viewW, viewH);
+ctx.restore();
+if (speedBoostActive) {
+ctx.save();
+ctx.strokeStyle = 'rgba(254, 240, 138, 0.22)';
+ctx.lineWidth = 2;
+const cx = viewW * 0.5;
+const cy = viewH * 0.5;
+const outerR = Math.hypot(cx, cy);
+for (let sl = 0; sl < 18; sl++) {
+const ang = (sl * Math.PI * 2) / 18 + t * 0.4;
+const innerR = outerR * (0.68 + ((sl * 7 + t * 3) % 1) * 0.14);
+ctx.beginPath();
+ctx.moveTo(cx + Math.cos(ang) * innerR, cy + Math.sin(ang) * innerR);
+ctx.lineTo(cx + Math.cos(ang) * outerR, cy + Math.sin(ang) * outerR);
+ctx.stroke();
+}
+ctx.restore();
+}
+for (let oi = 1; oi < match.racers.length; oi++) {
+const rv = match.racers[oi];
+if (rv.finished) continue;
+const sy = (rv.y - cameraY) * scale;
+if (sy < -10 || sy > viewH + 10) {
+const ax = Math.max(24, Math.min(viewW - 24, offsetX + rv.x * scale));
+const isAhead = sy < -10;
+const ay = isAhead ? 16 : viewH - 16;
+ctx.save();
+ctx.fillStyle = rv.isBounty ? '#FACC15' : rv.color;
+ctx.strokeStyle = '#0F172A';
+ctx.lineWidth = 1.5;
+ctx.beginPath();
+if (isAhead) {
+ctx.moveTo(ax, ay - 7);
+ctx.lineTo(ax - 7, ay + 5);
+ctx.lineTo(ax + 7, ay + 5);
+} else {
+ctx.moveTo(ax, ay + 7);
+ctx.lineTo(ax - 7, ay - 5);
+ctx.lineTo(ax + 7, ay - 5);
+}
+ctx.closePath();
+ctx.fill();
+ctx.stroke();
+ctx.restore();
+}
+}
 if (level.theme === 'desert') {
 ctx.save();
 ctx.strokeStyle = 'rgba(253, 224, 71, 0.14)';
@@ -4116,6 +5139,486 @@ const colorPickerGrid = document.getElementById('colorPickerGrid');
 const shopPointsHint = document.getElementById('shopPointsHint');
 const upgradesGrid = document.getElementById('upgradesGrid');
 const btnDailyGift = document.getElementById('btnDailyGift');
+const streakBadge = document.getElementById('streakBadge');
+const btnOpenSpin = document.getElementById('btnOpenSpin');
+const btnStartCup = document.getElementById('btnStartCup');
+const btnStartDuel = document.getElementById('btnStartDuel');
+const jumbotronBanner = document.getElementById('jumbotronBanner');
+let isDuelActive = false;
+let lastDuelBonus = 0;
+let lastAirFlips = 0;
+let jumboTimerId = null;
+function showJumbotron(text) {
+if (!jumbotronBanner) return;
+jumbotronBanner.textContent = text;
+jumbotronBanner.classList.remove('hidden');
+if (jumboTimerId) clearTimeout(jumboTimerId);
+jumboTimerId = setTimeout(function () {
+jumbotronBanner.classList.add('hidden');
+}, 2400);
+}
+const wagerGroup = document.getElementById('wagerGroup');
+const wagerHint = document.getElementById('wagerHint');
+const spinOverlay = document.getElementById('spinOverlay');
+const spinWheelCanvas = document.getElementById('spinWheelCanvas');
+const spinResultText = document.getElementById('spinResultText');
+const btnSpinNow = document.getElementById('btnSpinNow');
+const btnCloseSpin = document.getElementById('btnCloseSpin');
+const rankTitleBadge = document.getElementById('rankTitleBadge');
+const trailGroup = document.getElementById('trailGroup');
+const trailHint = document.getElementById('trailHint');
+const btnOpenTrophies = document.getElementById('btnOpenTrophies');
+const trophiesOverlay = document.getElementById('trophiesOverlay');
+const trophiesGrid = document.getElementById('trophiesGrid');
+const btnCloseTrophies = document.getElementById('btnCloseTrophies');
+const dailyQuestsStrip = document.getElementById('dailyQuestsStrip');
+const activeBuffBar = document.getElementById('activeBuffBar');
+const lockerPreviewCanvas = document.getElementById('lockerPreviewCanvas');
+const lockerPreviewTitle = document.getElementById('lockerPreviewTitle');
+const lobbyTabs = document.getElementById('lobbyTabs');
+const lobbySheet = document.getElementById('lobbySheet');
+const btnCloseSheet = document.getElementById('btnCloseSheet');
+const heroBallCanvas = document.getElementById('heroBallCanvas');
+let activeLobbyTab = null;
+function closeLobbySheet() {
+activeLobbyTab = null;
+if (lobbySheet) lobbySheet.classList.remove('open');
+if (lobbyTabs && lobbyTabs.querySelectorAll) {
+lobbyTabs.querySelectorAll('.lobby-tab-btn').forEach(function (btn) {
+btn.classList.remove('active');
+if (btn.setAttribute) btn.setAttribute('aria-selected', 'false');
+});
+}
+}
+function setLobbyTab(tabName) {
+if (lobbySheet && activeLobbyTab === tabName && lobbySheet.classList.contains('open')) {
+closeLobbySheet();
+vibrate(8);
+return;
+}
+activeLobbyTab = tabName;
+if (lobbySheet) lobbySheet.classList.add('open');
+if (lobbyTabs && lobbyTabs.querySelectorAll) {
+lobbyTabs.querySelectorAll('.lobby-tab-btn').forEach(function (btn) {
+const active = btn.dataset.tab === tabName;
+btn.classList.toggle('active', active);
+if (btn.setAttribute) btn.setAttribute('aria-selected', active ? 'true' : 'false');
+});
+}
+if (document.querySelectorAll) {
+document.querySelectorAll('.lobby-tab-panel').forEach(function (panel) {
+panel.classList.toggle('hidden', panel.dataset.tabPanel !== tabName);
+});
+}
+vibrate(10);
+}
+function drawAnimatedBallOnCanvas(targetCanvas, nowMs, radiusScale) {
+if (!targetCanvas || !targetCanvas.getContext) return;
+const ctx = targetCanvas.getContext('2d');
+if (!ctx || !ctx.arc) return;
+const w = targetCanvas.width || 140;
+const h = targetCanvas.height || 140;
+const cx = w * 0.5;
+const cy = h * 0.5;
+const r = Math.min(cx, cy) * (radiusScale || 0.44);
+const t = (nowMs || 0) * 0.001;
+const colorObj =
+(SEVEN_BALL_COLORS || []).find((c) => c.id === stats.playerColorId) ||
+{ name: 'Volt Lime', color: '#C8F024', darkColor: '#567004' };
+const trail = stats.trailMode || 'classic';
+ctx.clearRect(0, 0, w, h);
+if (trail === 'rainbow') {
+ctx.strokeStyle = `hsl(${Math.floor((t * 180) % 360)}, 95%, 62%)`;
+ctx.lineWidth = 7;
+ctx.beginPath();
+ctx.arc(cx, cy, r * 1.48, t * 2, t * 2 + Math.PI * 1.4);
+ctx.stroke();
+} else if (trail === 'fire') {
+ctx.fillStyle = 'rgba(251, 146, 60, 0.36)';
+ctx.beginPath();
+ctx.arc(cx, cy, r * 1.38 + Math.sin(t * 8) * 5, 0, Math.PI * 2);
+ctx.fill();
+} else if (trail === 'lightning') {
+ctx.strokeStyle = '#00E5FF';
+ctx.lineWidth = 3.5;
+ctx.beginPath();
+ctx.arc(cx, cy, r * 1.45, 0, Math.PI * 2);
+ctx.stroke();
+} else if (trail === 'stars') {
+ctx.fillStyle = '#FFE047';
+for (let i = 0; i < 4; i++) {
+const ang = t * 2.5 + (i * Math.PI) / 2;
+ctx.beginPath();
+ctx.arc(cx + Math.cos(ang) * r * 1.5, cy + Math.sin(ang) * r * 1.5, 5, 0, Math.PI * 2);
+ctx.fill();
+}
+}
+ctx.save();
+ctx.translate(cx, cy);
+ctx.rotate(t * 0.9);
+if (ctx.createRadialGradient) {
+const grad = ctx.createRadialGradient(-r * 0.32, -r * 0.32, r * 0.12, 0, 0, r * 1.1);
+grad.addColorStop(0, '#FFFFFF');
+grad.addColorStop(0.28, colorObj.color);
+grad.addColorStop(1, colorObj.darkColor || '#1E293B');
+ctx.fillStyle = grad;
+} else {
+ctx.fillStyle = colorObj.color;
+}
+ctx.strokeStyle = '#FFFFFF';
+ctx.lineWidth = 3.5;
+ctx.beginPath();
+ctx.arc(0, 0, r, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+ctx.beginPath();
+ctx.arc(-r * 0.72, 0, r * 0.65, -0.82, 0.82);
+ctx.stroke();
+ctx.beginPath();
+ctx.arc(r * 0.72, 0, r * 0.65, Math.PI - 0.82, Math.PI + 0.82);
+ctx.stroke();
+ctx.restore();
+return { colorObj, trail };
+}
+function renderLockerPreview(nowMs) {
+const info = drawAnimatedBallOnCanvas(lockerPreviewCanvas, nowMs, 0.44);
+drawAnimatedBallOnCanvas(heroBallCanvas, nowMs, 0.56);
+if (lockerPreviewTitle && info) {
+lockerPreviewTitle.textContent = `${info.colorObj.name} · ${info.trail.charAt(0).toUpperCase() + info.trail.slice(1)}`;
+}
+}
+function updateActiveBuffBar() {
+if (!activeBuffBar) return;
+if (screen !== 'playing' || !match || !match.racers || !match.racers[0]) {
+activeBuffBar.classList.add('hidden');
+return;
+}
+const h = match.racers[0];
+const pills = [];
+if (cupState.active) pills.push(`<span class="buff-pill cup">CUP ${cupState.round + 1}/3</span>`);
+if (isDuelActive) pills.push(`<span class="buff-pill combo">1v1 BOSS DUEL</span>`);
+if (isDailyRunActive) pills.push(`<span class="buff-pill cup">DAILY</span>`);
+if (h.shieldTimer > 0) pills.push(`<span class="buff-pill shield">SHIELD ${h.shieldTimer.toFixed(1)}s</span>`);
+if (h.slowTimeOthersTimer > 0) pills.push(`<span class="buff-pill slow">SLOW ${h.slowTimeOthersTimer.toFixed(1)}s</span>`);
+if (h.comboCount >= 2) pills.push(`<span class="buff-pill combo">COMBO ×${h.comboCount}</span>`);
+if (h.feverMode) pills.push(`<span class="buff-pill fever">FEVER!</span>`);
+if (pills.length === 0) {
+activeBuffBar.classList.add('hidden');
+return;
+}
+activeBuffBar.innerHTML = pills.join('');
+activeBuffBar.classList.remove('hidden');
+}
+const TRAIL_DEFS = [
+{ id: 'classic', label: 'Classic', reqPts: 0, reqWins: 0, desc: 'Default' },
+{ id: 'fire', label: 'Fire', reqPts: 100, reqWins: 1, desc: '100 pts or 1 win' },
+{ id: 'rainbow', label: 'Rainbow', reqPts: 300, reqWins: 0, desc: '300 lifetime pts' },
+{ id: 'lightning', label: 'Bolt', reqPts: 600, reqWins: 0, desc: '600 lifetime pts' },
+{ id: 'stars', label: 'Stars', reqPts: 1000, reqWins: 0, desc: '1,000 lifetime pts' },
+];
+const TROPHY_DEFS = [
+{ id: 'first_win', name: 'First Serve', desc: 'Win 1 race', reward: 50, check: (s) => (s.wins || 0) >= 1 },
+{ id: 'combo_8', name: 'Combo Virtuoso', desc: 'Hit ×8 combo streak', reward: 60, check: (s) => (s.totalComboMax || 0) >= 1 },
+{ id: 'barrier_5', name: 'Barrier Buster', desc: 'Smash 5 shortcut barriers', reward: 60, check: (s) => (s.totalBarriers || 0) >= 5 },
+{ id: 'near_miss_5', name: 'Close Call', desc: 'Perform 5 near-miss passes', reward: 50, check: (s) => (s.totalNearMiss || 0) >= 5 },
+{ id: 'cup_win', name: 'Cup Champion', desc: 'Win a 3-race Grand Prix Cup', reward: 120, check: (s) => (s.cupWins || 0) >= 1 },
+{ id: 'streak_3', name: 'Daily Devotee', desc: 'Reach a 3-day login streak', reward: 75, check: (s) => (s.dailyStreakDays || 1) >= 3 },
+{ id: 'bounty_1', name: 'Bounty Hunter', desc: 'Claim a rival bounty', reward: 60, check: (s) => (s.bountiesClaimed || 0) >= 1 },
+{ id: 'pts_1000', name: 'Club Star', desc: 'Earn 1,000 lifetime points', reward: 100, check: (s) => (s.lifetimePoints || 0) >= 1000 },
+];
+function getRankTitle(lifetimePts) {
+const p = Number(lifetimePts) || 0;
+if (p >= 4000) return { title: 'Grand Slam Legend', color: '#f472b6' };
+if (p >= 1500) return { title: 'Ace', color: '#c084fc' };
+if (p >= 500) return { title: 'Contender', color: '#38bdf8' };
+return { title: 'Rookie', color: '#cbd5e1' };
+}
+function renderRankTitle() {
+if (!rankTitleBadge) return;
+const rank = getRankTitle(stats.lifetimePoints || stats.points || 0);
+rankTitleBadge.textContent = rank.title;
+rankTitleBadge.style.color = rank.color;
+}
+function isTrailUnlocked(trail) {
+const lp = Number(stats.lifetimePoints) || Number(stats.points) || 0;
+return lp >= trail.reqPts || (trail.reqWins > 0 && (Number(stats.wins) || 0) >= trail.reqWins);
+}
+function syncTrailUI() {
+const current = stats.trailMode || 'classic';
+if (trailGroup && trailGroup.querySelectorAll) {
+trailGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
+const id = btn.dataset.trail;
+const def = TRAIL_DEFS.find((t) => t.id === id);
+const unlocked = def ? isTrailUnlocked(def) : false;
+btn.disabled = !unlocked;
+btn.classList.toggle('active', id === current && unlocked);
+});
+}
+if (trailHint) {
+const def = TRAIL_DEFS.find((t) => t.id === current) || TRAIL_DEFS[0];
+trailHint.textContent = isTrailUnlocked(def) ? `${def.label} active` : def.desc;
+}
+}
+function getDailyQuestsForToday() {
+const today = getTodayKey();
+const pool = [
+{ id: 'q_win', type: 'wins', label: 'Win 1 Race', target: 1, reward: 40 },
+{ id: 'q_balls', type: 'balls', label: 'Collect 25 Balls', target: 25, reward: 30 },
+{ id: 'q_barriers', type: 'barriers', label: 'Smash 2 Barriers', target: 2, reward: 35 },
+{ id: 'q_nearmiss', type: 'nearmiss', label: '2 Close Passes', target: 2, reward: 35 },
+{ id: 'q_skills', type: 'skills', label: 'Grab 2 Skill Balls', target: 2, reward: 35 },
+];
+if (!stats.questsDate || stats.questsDate !== today || !Array.isArray(stats.dailyQuests)) {
+const seed = Number(today) || 1;
+const picked = [];
+for (let i = 0; i < 3; i++) {
+picked.push({ ...pool[(seed + i * 2) % pool.length], progress: 0, claimed: false });
+}
+stats.questsDate = today;
+stats.dailyQuests = picked;
+saveStats();
+}
+return stats.dailyQuests;
+}
+function progressDailyQuests(delta) {
+const quests = getDailyQuestsForToday();
+let awarded = 0;
+quests.forEach(function (q) {
+if (q.claimed) return;
+const add = Number(delta[q.type]) || 0;
+q.progress = Math.min(q.target, (q.progress || 0) + add);
+if (q.progress >= q.target) {
+q.claimed = true;
+awarded += q.reward;
+}
+});
+if (awarded > 0) {
+stats.points = (Number(stats.points) || 0) + awarded;
+stats.lifetimePoints = (Number(stats.lifetimePoints) || 0) + awarded;
+if (sound.playUnlockFanfare) sound.playUnlockFanfare();
+}
+}
+function renderDailyQuests() {
+if (!dailyQuestsStrip) return;
+const quests = getDailyQuestsForToday();
+dailyQuestsStrip.innerHTML = quests
+.map(
+(q) =>
+`<div class="quest-card${q.claimed ? ' done' : ''}">` +
+`<span>${q.claimed ? '✓ ' : ''}${q.label} (${q.progress || 0}/${q.target})</span>` +
+`<span class="quest-reward">${q.claimed ? 'Claimed!' : `+${q.reward} pts`}</span>` +
+`</div>`
+)
+.join('');
+}
+function checkAndRenderTrophies() {
+if (!Array.isArray(stats.unlockedTrophies)) stats.unlockedTrophies = [];
+const unlockedSet = new Set(stats.unlockedTrophies);
+let newlyUnlocked = 0;
+TROPHY_DEFS.forEach(function (tr) {
+if (!unlockedSet.has(tr.id) && tr.check(stats)) {
+unlockedSet.add(tr.id);
+stats.points = (Number(stats.points) || 0) + tr.reward;
+stats.lifetimePoints = (Number(stats.lifetimePoints) || 0) + tr.reward;
+newlyUnlocked += 1;
+}
+});
+stats.unlockedTrophies = Array.from(unlockedSet);
+if (newlyUnlocked > 0 && sound.playUnlockFanfare) sound.playUnlockFanfare();
+if (btnOpenTrophies) {
+btnOpenTrophies.textContent = `🏆 Trophies (${stats.unlockedTrophies.length}/${TROPHY_DEFS.length})`;
+}
+if (trophiesGrid) {
+trophiesGrid.innerHTML = TROPHY_DEFS.map(
+(tr) =>
+`<div class="trophy-item${unlockedSet.has(tr.id) ? ' unlocked' : ''}">` +
+`<span class="trophy-name">${unlockedSet.has(tr.id) ? '🏆 ' : '🔒 '}${tr.name}</span>` +
+`<span class="trophy-desc">${tr.desc} · +${tr.reward} pts</span>` +
+`</div>`
+).join('');
+}
+}
+let activeWagerPct = 0;
+let pendingSpinPerk = null;
+let spinUsedThisCycle = false;
+let spinAnimAngle = 0;
+let spinAnimSpeed = 0;
+let spinLastSlice = -1;
+let spinRunning = false;
+const SPIN_PRIZES = [
+{ id: 'pts40', label: '+40 PTS', color: '#0ea5e9', points: 40 },
+{ id: 'balls3', label: '3-BALL', color: '#84cc16', perk: 'balls3' },
+{ id: 'turbo3', label: 'TURBO 3s', color: '#f97316', perk: 'turbo3' },
+{ id: 'magnet8', label: 'MAGNET 8s', color: '#8b5cf6', perk: 'magnet8' },
+{ id: 'doublePts', label: '2× PTS', color: '#eab308', perk: 'doublePts' },
+{ id: 'pts100', label: '+100 PTS', color: '#ec4899', points: 100 },
+];
+const cupState = {
+active: false,
+round: 0,
+tiers: [0, 2, 4],
+scores: [0, 0, 0, 0],
+wins: 0,
+};
+let lastWagerDelta = 0;
+let lastCupBonus = 0;
+let lastNearMissCount = 0;
+let lastBarriersBroken = 0;
+function getDailyStreakMultiplier() {
+const days = Math.max(1, Number(stats.dailyStreakDays) || 1);
+return Math.min(2.0, Number((1 + (days - 1) * 0.1).toFixed(1)));
+}
+function updateLoginStreak() {
+const today = getTodayKey();
+const prev = stats.lastStreakDate || '';
+if (prev !== today) {
+if (prev) {
+const prevNum = Date.UTC(
+Number(prev.slice(0, 4)),
+Number(prev.slice(4, 6)) - 1,
+Number(prev.slice(6, 8))
+);
+const nowNum = Date.UTC(
+Number(today.slice(0, 4)),
+Number(today.slice(4, 6)) - 1,
+Number(today.slice(6, 8))
+);
+const diffDays = Math.round((nowNum - prevNum) / 86400000);
+stats.dailyStreakDays = diffDays === 1 ? Math.min(11, (Number(stats.dailyStreakDays) || 1) + 1) : 1;
+} else {
+stats.dailyStreakDays = Math.max(1, Number(stats.dailyStreakDays) || 1);
+}
+stats.lastStreakDate = today;
+saveStats();
+}
+if (streakBadge) {
+streakBadge.textContent = `Day ${stats.dailyStreakDays || 1} · ${getDailyStreakMultiplier().toFixed(1)}×`;
+}
+}
+function syncWagerUI() {
+if (wagerGroup && wagerGroup.querySelectorAll) {
+wagerGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
+const v = Number(btn.dataset.wager) || 0;
+btn.classList.toggle('active', v === activeWagerPct);
+});
+}
+if (wagerHint) {
+const stake = Math.floor((Number(stats.points) || 0) * (activeWagerPct / 100));
+wagerHint.textContent = activeWagerPct > 0 ? `${stake} pts staked` : '0 pts staked';
+}
+}
+function syncSpinButton() {
+if (!btnOpenSpin) return;
+if (pendingSpinPerk) {
+const found = SPIN_PRIZES.find(function (p) { return p.perk === pendingSpinPerk; });
+btnOpenSpin.textContent = `Perk: ${found ? found.label : 'Ready'}`;
+btnOpenSpin.disabled = true;
+} else if (spinUsedThisCycle) {
+btnOpenSpin.textContent = 'Spin After Race';
+btnOpenSpin.disabled = true;
+} else {
+btnOpenSpin.textContent = 'Lucky Spin';
+btnOpenSpin.disabled = false;
+}
+}
+function drawSpinWheel() {
+if (!spinWheelCanvas || !spinWheelCanvas.getContext) return;
+const ctx = spinWheelCanvas.getContext('2d');
+if (!ctx || !ctx.arc) return;
+const w = spinWheelCanvas.width || 240;
+const h = spinWheelCanvas.height || 240;
+const cx = w * 0.5;
+const cy = h * 0.5;
+const r = Math.min(cx, cy) - 10;
+const slice = (Math.PI * 2) / SPIN_PRIZES.length;
+ctx.clearRect(0, 0, w, h);
+for (let i = 0; i < SPIN_PRIZES.length; i++) {
+const a0 = spinAnimAngle + i * slice;
+const a1 = a0 + slice;
+ctx.beginPath();
+ctx.moveTo(cx, cy);
+ctx.arc(cx, cy, r, a0, a1);
+ctx.closePath();
+ctx.fillStyle = SPIN_PRIZES[i].color;
+ctx.fill();
+ctx.strokeStyle = 'rgba(15, 23, 42, 0.7)';
+ctx.lineWidth = 2;
+ctx.stroke();
+ctx.save();
+ctx.translate(cx, cy);
+ctx.rotate(a0 + slice * 0.5);
+ctx.fillStyle = '#FFFFFF';
+ctx.font = '800 12px "Segoe UI", system-ui, sans-serif';
+ctx.textAlign = 'right';
+ctx.textBaseline = 'middle';
+ctx.fillText(SPIN_PRIZES[i].label, r - 12, 0);
+ctx.restore();
+}
+ctx.fillStyle = '#0F172A';
+ctx.beginPath();
+ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+ctx.fill();
+ctx.fillStyle = '#F8FAFC';
+ctx.beginPath();
+ctx.moveTo(cx, 2);
+ctx.lineTo(cx - 9, 18);
+ctx.lineTo(cx + 9, 18);
+ctx.closePath();
+ctx.fill();
+}
+function stepSpinAnimation() {
+if (!spinRunning) return;
+spinAnimAngle += spinAnimSpeed;
+spinAnimSpeed *= 0.976;
+const slice = (Math.PI * 2) / SPIN_PRIZES.length;
+const pointerAngle = (-Math.PI * 0.5 - (spinAnimAngle % (Math.PI * 2)) + Math.PI * 4) % (Math.PI * 2);
+const sliceIdx = Math.floor(pointerAngle / slice) % SPIN_PRIZES.length;
+if (sliceIdx !== spinLastSlice) {
+spinLastSlice = sliceIdx;
+if (sound.playSpinTick) sound.playSpinTick();
+}
+drawSpinWheel();
+if (spinAnimSpeed <= 0.008) {
+spinRunning = false;
+const prize = SPIN_PRIZES[sliceIdx];
+spinUsedThisCycle = true;
+if (prize.points) {
+stats.points = Math.max(0, Math.floor(Number(stats.points) || 0)) + prize.points;
+saveStats();
+renderUpgradesShop();
+syncWagerUI();
+if (spinResultText) spinResultText.textContent = `Won ${prize.label}! Added to your Points.`;
+} else {
+pendingSpinPerk = prize.perk;
+if (spinResultText) spinResultText.textContent = `Won ${prize.label}! Active on next race.`;
+}
+sound.playVictory(true);
+syncSpinButton();
+return;
+}
+requestAnimationFrame(stepSpinAnimation);
+}
+function makeCupNode(roundIdx) {
+const tierIdx = cupState.tiers[roundIdx] || 0;
+const tierNodes = routeMap && routeMap.tiers && routeMap.tiers[tierIdx];
+const base = (tierNodes && tierNodes[0]) || {
+id: `cup-r${roundIdx}`,
+routeSeed: routeMapSeed + 91 + roundIdx * 37,
+localTierIndex: tierIdx,
+tierIndex: tierIdx,
+chapterNumber: currentChapter,
+theme: ['forest', 'beach', 'desert', 'ice', 'fire'][tierIdx] || 'forest',
+title: `Cup Race ${roundIdx + 1}`,
+modifier: 'balanced',
+modifierLabel: 'Grand Prix Cup',
+challengeLabel: `Cup ${roundIdx + 1}/3`,
+};
+return {
+...base,
+title: `Grand Prix Cup · R${roundIdx + 1}/3 (${base.themeLabel || base.theme})`,
+challengeLabel: `CUP ${roundIdx + 1}/3`,
+};
+}
 const btnNightMode = document.getElementById('btnNightMode');
 const menuNight = document.getElementById('menuNight');
 const compoundGroup = document.getElementById('compoundGroup');
@@ -4159,7 +5662,7 @@ function syncDailyRunButton() {
 if (!btnDailyRun) return;
 const key = getTodayKey();
 const best = stats.dailyBest && stats.dailyBest.date === key ? stats.dailyBest.time : null;
-btnDailyRun.textContent = best ? `Daily · ${formatTime(best)}` : 'Daily Run';
+btnDailyRun.innerHTML = best ? `⚡<span>${formatTime(best)}</span>` : '⚡<span>DAILY</span>';
 }
 function getNextDailyGiftReward() {
 const streak = Math.max(0, Math.min(6, Number(stats.dailyGiftStreak) || 0));
@@ -4463,6 +5966,18 @@ sensitivity: 1.0,
 volume: 0.72,
 dailyGiftDate: '',
 dailyGiftStreak: 0,
+lastStreakDate: '',
+dailyStreakDays: 1,
+lifetimePoints: 0,
+trailMode: 'classic',
+unlockedTrophies: [],
+totalBarriers: 0,
+totalNearMiss: 0,
+totalComboMax: 0,
+cupWins: 0,
+bountiesClaimed: 0,
+questsDate: '',
+dailyQuests: null,
 upgrades: { speed: 0, magnet: 0, dash: 0, multiplier: 0 },
 completedIds: [],
 currentChapter: 1,
@@ -4557,9 +6072,8 @@ const selProg = getTierProgress(routeMap, selectedStartTier, completedNodeIds);
 const tierNumber = selectedStartTier + 1;
 const nextStageIdx = Math.min(selProg.total, selProg.cleared + 1);
 const btnPlayQuick = document.getElementById('btnPlayQuick');
-btnPlayQuick.textContent = selProg.isCleared
-? `Replay Ch.${currentChapter} Tier ${tierNumber} (${selProg.total}/${selProg.total})`
-: `Play Ch.${currentChapter} Tier ${tierNumber} · Stage ${nextStageIdx}/${selProg.total}`;
+btnPlayQuick.textContent = selProg.isCleared ? 'REPLAY' : 'PLAY';
+btnPlayQuick.title = `Ch.${currentChapter} Tier ${tierNumber} (${selProg.cleared}/${selProg.total})`;
 const selTheme = routeMap.tiers[selectedStartTier][0].theme;
 const selThemeShort = selTheme.charAt(0).toUpperCase() + selTheme.slice(1);
 selectedTierHint.textContent = `${selThemeShort} · ${TIER_SPEED_DESCRIPTIONS[selectedStartTier]}`;
@@ -4863,6 +6377,12 @@ difficulty: isDailyRunActive ? 'pro' : difficulty,
 theme: node.theme,
 modifier: node.modifier,
 });
+const activeSpinPerk = isDailyRunActive ? null : pendingSpinPerk;
+if (!isDailyRunActive && pendingSpinPerk) {
+pendingSpinPerk = null;
+syncSpinButton();
+}
+const cupBotMult = cupState.active ? [1.0, 1.08, 1.14][cupState.round] || 1.0 : 1.0;
 match = createMatchState(level, {
 seed: isDailyRunActive ? node.routeSeed + 17 : node.routeSeed + Math.floor(Math.random() * 500),
 difficulty: isDailyRunActive ? 'pro' : difficulty,
@@ -4872,13 +6392,22 @@ playerColorId: stats.playerColorId,
 compoundId: stats.compoundId,
 upgrades: getUpgradesState(),
 nemesisId,
+spinPerk: activeSpinPerk,
+cupBotMult,
+isDuel: isDuelActive,
 });
 match.serviceCountdown = 1.6;
+if (match.racers && match.racers[0]) {
+match.racers[0].trailMode = stats.trailMode || 'classic';
+}
 renderer.resetEffects();
 sound.setLevelTheme(node.theme);
+if (sound.startAmbience) sound.startAmbience(node.theme);
 hudBiomeIcon.innerHTML = BIOME_SVGS[node.theme] || '';
 hudTierBadge.textContent = isDailyRunActive
 ? `DAILY · ${node.theme.toUpperCase()}`
+: cupState.active
+? `CUP ${cupState.round + 1}/3 · ${node.theme.toUpperCase()}`
 : `CH.${currentChapter} · T${(node.localTierIndex !== undefined ? node.localTierIndex : node.tierIndex) + 1} · ${node.theme.toUpperCase()}`;
 hudChallengeBadge.textContent = node.challengeLabel;
 hudChallengeBadge.className = `challenge-pill ${
@@ -4903,14 +6432,78 @@ const runTime = humanFinisher && humanFinisher.finishTime ? humanFinisher.finish
 const upgrades = getUpgradesState();
 const multLv = Math.max(0, Math.min(5, Math.floor(Number(upgrades.multiplier) || 0)));
 const feverBonus = humanFinisher && humanFinisher.feverMode ? 1.5 : 1.0;
+const streakMult = getDailyStreakMultiplier();
+const spinPtsMult = match.pointMultiplier || 1;
+if (sound.stopAmbience) sound.stopAmbience();
+lastNearMissCount = humanFinisher ? humanFinisher.nearMissCount || 0 : 0;
+lastBarriersBroken = humanFinisher ? humanFinisher.barriersBroken || 0 : 0;
+lastAirFlips = humanFinisher ? humanFinisher.airFlips || 0 : 0;
+lastDuelBonus = isDuelActive && lastHumanCleared ? 300 : 0;
+const extraSkillPts = humanFinisher ? humanFinisher.bonusPoints || 0 : 0;
 const basePts =
 (humanFinisher ? humanFinisher.scoreCollected : 0) +
 (humanFinisher ? humanFinisher.scoreBuilt : 0) * 2 +
+extraSkillPts +
 (lastHumanCleared ? 25 : 5);
-lastEarnedPoints = Math.round(basePts * (1 + multLv * 0.2) * feverBonus);
+lastEarnedPoints = Math.round(basePts * (1 + multLv * 0.2) * feverBonus * streakMult * spinPtsMult);
 const localTierForGift = Math.max(0, currentNode.localTierIndex !== undefined ? currentNode.localTierIndex : currentNode.tierIndex);
 lastLevelGiftPoints = lastHumanCleared ? 20 + (localTierForGift + 1) * 5 : 5;
-stats.points = Math.max(0, Math.floor(Number(stats.points) || 0)) + lastEarnedPoints + lastLevelGiftPoints;
+lastWagerDelta = 0;
+if (!isDailyRunActive && activeWagerPct > 0) {
+const currentPts = Math.max(0, Math.floor(Number(stats.points) || 0));
+const stake = Math.floor(currentPts * (activeWagerPct / 100));
+const wagerMult = humanRank === 1 ? 2.5 : humanRank === 2 ? 1.2 : humanRank === 3 ? 0.5 : 0;
+lastWagerDelta = Math.round(stake * wagerMult) - stake;
+}
+lastCupBonus = 0;
+let cupDone = false;
+let cupWon = false;
+if (cupState.active) {
+const f1Pts = [10, 7, 5, 3];
+standings.forEach(function (r, idx) {
+cupState.scores[r.id] = (cupState.scores[r.id] || 0) + (f1Pts[idx] || 3);
+});
+if (humanRank === 1) cupState.wins += 1;
+if (cupState.round >= 2) {
+cupDone = true;
+const maxBot = Math.max(cupState.scores[1], cupState.scores[2], cupState.scores[3]);
+cupWon = cupState.scores[0] >= maxBot;
+if (cupWon) {
+lastCupBonus = cupState.wins === 3 ? 400 : 250;
+}
+}
+}
+stats.points = Math.max(
+0,
+Math.floor(Number(stats.points) || 0) + lastEarnedPoints + lastLevelGiftPoints + lastWagerDelta + lastCupBonus + lastDuelBonus
+);
+stats.lifetimePoints = Math.max(
+0,
+Math.floor(Number(stats.lifetimePoints) || 0) + lastEarnedPoints + lastLevelGiftPoints + Math.max(0, lastWagerDelta) + lastCupBonus + lastDuelBonus
+);
+stats.totalBarriers = (Number(stats.totalBarriers) || 0) + lastBarriersBroken;
+stats.totalNearMiss = (Number(stats.totalNearMiss) || 0) + lastNearMissCount;
+stats.totalComboMax = (Number(stats.totalComboMax) || 0) + (humanFinisher ? humanFinisher.comboMaxCount || 0 : 0);
+if (cupState.active && cupDone && cupWon) {
+stats.cupWins = (Number(stats.cupWins) || 0) + 1;
+}
+if (humanFinisher && humanFinisher.bountyClaimed) {
+stats.bountiesClaimed = (Number(stats.bountiesClaimed) || 0) + 1;
+}
+progressDailyQuests({
+wins: lastHumanCleared ? 1 : 0,
+balls: humanFinisher ? humanFinisher.scoreCollected : 0,
+barriers: lastBarriersBroken,
+nearmiss: lastNearMissCount,
+skills: humanFinisher ? humanFinisher.skillBallsCollected || 0 : 0,
+});
+checkAndRenderTrophies();
+renderRankTitle();
+syncTrailUI();
+renderDailyQuests();
+spinUsedThisCycle = false;
+syncSpinButton();
+syncWagerUI();
 if (isDailyRunActive && lastHumanCleared) {
 const todayKey = getTodayKey();
 if (!stats.dailyBest || stats.dailyBest.date !== todayKey || runTime < stats.dailyBest.time) {
@@ -4980,12 +6573,53 @@ return r.isHuman;
 });
 const carriedCount = humanRacer ? humanRacer.carriedBalls.length : 0;
 if (podiumSummary) {
+const wagerPill =
+lastWagerDelta !== 0
+? `<span class="podium-stat-pill">Wager: <strong>${lastWagerDelta > 0 ? '+' : ''}${lastWagerDelta} pts</strong></span>`
+: '';
+const cupPill = cupState.active
+? `<span class="podium-stat-pill"><strong>Cup (${cupState.round + 1}/3): ${cupState.scores[0]} pts${lastCupBonus ? ` · +${lastCupBonus} Trophy!` : ''}</strong></span>`
+: '';
+const bonusTags =
+lastNearMissCount > 0 || lastBarriersBroken > 0
+? `<span class="podium-stat-pill">Close Pass: <strong>${lastNearMissCount}</strong> · Smashed: <strong>${lastBarriersBroken}</strong></span>`
+: '';
+const highlights = [];
+if (humanRacer && humanRacer.bountyClaimed) highlights.push('Bounty Claimed');
+if (lastBarriersBroken >= 1) highlights.push('Barrier Smasher');
+if (lastNearMissCount >= 2) highlights.push('Close-Pass Artist');
+if (humanRacer && humanRacer.comboMaxCount >= 1) highlights.push('Combo Master');
+if (lastHumanCleared && humanRacer && humanRacer.feverMode) highlights.push('Fever Finisher');
+const highlightHtml = highlights
+.map((h) => `<span class="highlight-badge">★ ${h}</span>`)
+.join('');
+const grade =
+humanRank === 1 && (lastBarriersBroken + lastNearMissCount + lastAirFlips >= 2 || (humanRacer && humanRacer.scoreCollected >= 18))
+? 'S'
+: humanRank === 1
+? 'A'
+: humanRank === 2
+? 'B'
+: 'C';
+const duelPill = lastDuelBonus > 0
+? `<span class="podium-stat-pill"><strong>⚔️ Boss Duel: +${lastDuelBonus} pts</strong></span>`
+: '';
+const airPill = lastAirFlips > 0
+? `<span class="podium-stat-pill">Air Flips: <strong>${lastAirFlips}</strong></span>`
+: '';
 podiumSummary.innerHTML = `
+<span class="grade-stamp">GRADE ${grade}</span>
 <span class="podium-stat-pill">Finish: <strong>${rankWord}</strong></span>
 <span class="podium-stat-pill">Carried Balls: <strong>${carriedCount}</strong></span>
 <span class="podium-stat-pill">Collected: <strong>${humanRacer ? humanRacer.scoreCollected : 0}</strong></span>
 <span class="podium-stat-pill">Earned: <strong>+${lastEarnedPoints} pts</strong></span>
 <span class="podium-stat-pill"><strong>🎁 Level Gift: +${lastLevelGiftPoints} pts</strong></span>
+${duelPill}
+${airPill}
+${wagerPill}
+${cupPill}
+${bonusTags}
+${highlightHtml}
 `;
 }
 const rankLabels = ['1st', '2nd', '3rd', '4th'];
@@ -5012,7 +6646,11 @@ ${label}
 podiumBody.appendChild(tr);
 });
 const btnNextRoute = document.getElementById('btnNextRoute');
-if (!lastHumanCleared) {
+if (cupState.active && !cupDone) {
+btnNextRoute.textContent = `Cup Race ${cupState.round + 2}/3 →`;
+} else if (cupState.active && cupDone) {
+btnNextRoute.textContent = cupWon ? '🏆 Cup Won! Play Another Cup' : 'Retry Grand Prix Cup';
+} else if (!lastHumanCleared) {
 btnNextRoute.textContent = 'Retry Stage to Clear';
 } else if (nextPlayable) {
 const nextProg = getTierProgress(
@@ -5111,8 +6749,57 @@ const activeTheme = match && match.level ? match.level.theme : 'forest';
 for (let i = 0; i < match.events.length; i++) {
 const ev = match.events[i];
 if (ev.type === 'pickup' && ev.racerId === 0) {
+if (ev.combo >= 2 && sound.playComboNote) {
+sound.playComboNote(ev.combo);
+} else {
 sound.playPickup(ev.isGold, activeTheme);
+}
 vibrate(12);
+} else if (ev.type === 'comboMax' && ev.racerId === 0) {
+if (sound.playCrowdCheer) sound.playCrowdCheer();
+showJumbotron('ON FIRE! COMBO ×8!');
+vibrate([25, 15, 35]);
+} else if (ev.type === 'barrierBreak' && ev.racerId === 0) {
+if (sound.playBarrierBreak) sound.playBarrierBreak();
+vibrate(32);
+} else if (ev.type === 'nearMiss' && ev.racerId === 0) {
+if (sound.playNearMiss) sound.playNearMiss();
+vibrate(14);
+} else if ((ev.type === 'hazardEnter' || ev.type === 'hazardHit') && ev.racerId === 0) {
+if (sound.playHazard) sound.playHazard(ev.hazard);
+if (ev.type === 'hazardHit') vibrate(30);
+} else if (ev.type === 'shieldOn' && ev.racerId === 0) {
+if (sound.playMagnet) sound.playMagnet();
+vibrate(18);
+} else if (ev.type === 'shieldPop') {
+if (sound.playShieldPop) sound.playShieldPop();
+vibrate(22);
+} else if (ev.type === 'empBlast') {
+if (sound.playEmp) sound.playEmp();
+vibrate(45);
+} else if (ev.type === 'slowTime' && ev.racerId === 0) {
+if (sound.playSlowTime) sound.playSlowTime();
+vibrate(28);
+} else if (ev.type === 'bountyClaimed' && ev.racerId === 0) {
+if (sound.playUnlockFanfare) sound.playUnlockFanfare();
+showJumbotron('BOUNTY CLAIMED! +50');
+vibrate([30, 15, 30]);
+} else if (ev.type === 'ballShower') {
+if (sound.playBallShower) sound.playBallShower();
+showJumbotron('SUDDEN BALL SHOWER!');
+} else if (ev.type === 'airFlip' && ev.racerId === 0) {
+if (sound.playJumpLaunch) sound.playJumpLaunch();
+vibrate(24);
+} else if (ev.type === 'overtake' && ev.racerId === 0) {
+if (sound.playOvertake) sound.playOvertake();
+} else if (ev.type === 'swapPosition' && ev.racerId === 0) {
+if (sound.playSwap) sound.playSwap();
+showJumbotron('POSITION SWAPPED!');
+vibrate([20, 15, 30]);
+} else if (ev.type === 'bridgeComplete' && ev.racerId === 0) {
+if (sound.playBridgeComplete) sound.playBridgeComplete();
+showJumbotron('BRIDGE COMPLETE! +10');
+vibrate(24);
 } else if (ev.type === 'bridgeSlot' && ev.racerId === 0) {
 sound.playBridgeTile(ev.bridgeStyle, activeTheme);
 } else if (ev.type === 'dash' && ev.racerId === 0) {
@@ -5343,7 +7030,111 @@ syncDailyGiftUI();
 renderUpgradesShop();
 });
 }
+if (btnCloseSheet) {
+btnCloseSheet.addEventListener('click', function () {
+closeLobbySheet();
+});
+}
+if (lobbyTabs && lobbyTabs.querySelectorAll) {
+lobbyTabs.querySelectorAll('.lobby-tab-btn').forEach(function (btn) {
+btn.addEventListener('click', function () {
+setLobbyTab(btn.dataset.tab || 'race');
+});
+});
+}
+if (trailGroup && trailGroup.querySelectorAll) {
+trailGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
+btn.addEventListener('click', function () {
+const id = btn.dataset.trail;
+const def = TRAIL_DEFS.find((t) => t.id === id);
+if (!def || !isTrailUnlocked(def)) return;
+stats.trailMode = id;
+saveStats();
+syncTrailUI();
+});
+});
+}
+if (btnOpenTrophies) {
+btnOpenTrophies.addEventListener('click', function () {
+checkAndRenderTrophies();
+if (trophiesOverlay) trophiesOverlay.classList.remove('hidden');
+});
+}
+if (btnCloseTrophies) {
+btnCloseTrophies.addEventListener('click', function () {
+if (trophiesOverlay) trophiesOverlay.classList.add('hidden');
+});
+}
+if (btnOpenSpin) {
+btnOpenSpin.addEventListener('click', function () {
+if (spinUsedThisCycle || pendingSpinPerk) return;
+sound.unlock();
+drawSpinWheel();
+if (spinResultText) spinResultText.textContent = 'Ready to spin!';
+if (btnSpinNow) btnSpinNow.disabled = false;
+if (spinOverlay) spinOverlay.classList.remove('hidden');
+});
+}
+if (btnSpinNow) {
+btnSpinNow.addEventListener('click', function () {
+if (spinRunning || spinUsedThisCycle || pendingSpinPerk) return;
+sound.unlock();
+btnSpinNow.disabled = true;
+spinAnimSpeed = 0.42 + Math.random() * 0.24;
+spinLastSlice = -1;
+spinRunning = true;
+stepSpinAnimation();
+});
+}
+if (btnCloseSpin) {
+btnCloseSpin.addEventListener('click', function () {
+if (spinRunning) return;
+if (spinOverlay) spinOverlay.classList.add('hidden');
+});
+}
+if (wagerGroup && wagerGroup.querySelectorAll) {
+wagerGroup.querySelectorAll('.seg-btn').forEach(function (btn) {
+btn.addEventListener('click', function () {
+activeWagerPct = Number(btn.dataset.wager) || 0;
+syncWagerUI();
+});
+});
+}
+if (btnStartDuel) {
+btnStartDuel.addEventListener('click', function () {
+cupState.active = false;
+isDuelActive = true;
+const duelNode = {
+id: 'boss-duel',
+routeSeed: routeMapSeed + 777,
+localTierIndex: 4,
+tierIndex: 4,
+chapterNumber: currentChapter,
+theme: 'fire',
+themeLabel: 'Fire Arena',
+title: '1v1 Nemesis Boss Duel',
+modifier: 'balanced',
+modifierLabel: '1v1 Showdown · +300 pts',
+challengeLabel: 'BOSS DUEL',
+mirrorMap: false,
+};
+startMatchForNode(duelNode);
+showJumbotron('1v1 BOSS DUEL!');
+});
+}
+if (btnStartCup) {
+btnStartCup.addEventListener('click', function () {
+isDuelActive = false;
+cupState.active = true;
+cupState.round = 0;
+cupState.scores = [0, 0, 0, 0];
+cupState.wins = 0;
+startMatchForNode(makeCupNode(0));
+});
+}
 document.getElementById('btnPlayQuick').addEventListener('click', function () {
+isDuelActive = false;
+cupState.active = false;
 const tierIdx = isTierUnlocked(routeMap, selectedStartTier, completedNodeIds)
 ? selectedStartTier
 : 0;
@@ -5354,6 +7145,8 @@ startMatchForNode(targetNode);
 });
 if (btnDailyRun) {
 btnDailyRun.addEventListener('click', function () {
+isDuelActive = false;
+cupState.active = false;
 const todayKey = getTodayKey();
 const seed = Number(todayKey) * 13 + 7;
 const themes = ['forest', 'beach', 'desert', 'ice', 'fire'];
@@ -5531,6 +7324,18 @@ document.getElementById('btnEndEarly').addEventListener('click', function () {
 finishMatchToPodium();
 });
 document.getElementById('btnNextRoute').addEventListener('click', function () {
+if (cupState.active) {
+if (cupState.round < 2) {
+cupState.round += 1;
+startMatchForNode(makeCupNode(cupState.round));
+} else {
+cupState.round = 0;
+cupState.scores = [0, 0, 0, 0];
+cupState.wins = 0;
+startMatchForNode(makeCupNode(0));
+}
+return;
+}
 if (!lastHumanCleared) {
 startMatchForNode(currentNode);
 return;
@@ -5553,9 +7358,14 @@ document.getElementById('btnReplayRoute').addEventListener('click', function () 
 startMatchForNode(currentNode);
 });
 document.getElementById('btnPodiumLobby').addEventListener('click', function () {
+if (sound.stopAmbience) sound.stopAmbience();
+isDuelActive = false;
+cupState.active = false;
 renderLobbyBiomes();
 renderLobbyRoster();
 renderUpgradesShop();
+syncWagerUI();
+syncSpinButton();
 showScreen('lobby');
 });
 let lastTime = performance.now();
@@ -5581,6 +7391,14 @@ createPreviewMatch();
 }
 }
 renderer.render(match, dt, screen === 'playing' ? pointerDrag : null, Boolean(stats.nightMode));
+}
+if (screen === 'playing') {
+updateActiveBuffBar();
+} else if (screen === 'lobby') {
+if (activeBuffBar) activeBuffBar.classList.add('hidden');
+renderLockerPreview(now);
+} else if (activeBuffBar) {
+activeBuffBar.classList.add('hidden');
 }
 requestAnimationFrame(frame);
 }
@@ -5614,6 +7432,13 @@ syncVolumeUI();
 syncCompoundUI();
 syncNightUI();
 syncDailyGiftUI();
+updateLoginStreak();
+renderRankTitle();
+syncTrailUI();
+renderDailyQuests();
+checkAndRenderTrophies();
+syncWagerUI();
+syncSpinButton();
 syncMuteUI();
 syncDailyRunButton();
 createPreviewMatch();

@@ -15,6 +15,8 @@
 <body>
 <div id="app">
 <canvas id="gameCanvas" aria-label="Tennis Ball Route Race Arena"></canvas>
+<div id="activeBuffBar" class="active-buff-bar hidden" aria-live="polite"></div>
+<div id="jumbotronBanner" class="jumbotron-banner hidden" aria-live="polite"></div>
 <header id="hudTop" class="hud-top hidden">
 <div id="hudRouteCard" class="hud-card route-card">
 <div class="route-meta">
@@ -123,50 +125,112 @@
 <button id="btnEndEarly" class="btn-small" type="button">Finish &amp; Results</button>
 </div>
 </div>
-<section id="lobbyOverlay" class="modal-backdrop">
-<div class="panel lobby-panel">
-<div class="brand-header">
-<svg class="brand-ball" viewBox="0 0 48 48" width="52" height="52" aria-hidden="true">
+<section id="lobbyOverlay" class="arcade-lobby">
+<header class="arcade-topbar">
+<div class="topbar-left">
+<div class="brand-chip">
+<span class="chip-dot" aria-hidden="true"></span>
+<span id="rankTitleBadge" class="rank-title-pill">Rookie</span>
+</div>
+<a id="devGithubLink" class="dev-github-pill" href="https://github.com/moreyash01" target="_blank" rel="noopener noreferrer" title="Developer GitHub: https://github.com/moreyash01">
+<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
+<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .26 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+</svg>
+<span id="devGithubText">moreyash01</span>
+</a>
+</div>
+<div class="topbar-right">
+<span id="streakBadge" class="streak-pill" title="Play daily to stack your point multiplier">Day 1 · 1.0×</span>
+<div id="lobbyPointsText" class="resource-pill gold-pill">Points: 0</div>
+<div id="bestStatsText" class="resource-pill cyan-pill">Wins: 0</div>
+<button id="btnOpenTrophies" class="btn-trophy" type="button">🏆 Trophies (0/8)</button>
+<button id="btnDailyGift" class="btn-daily-gift" type="button">🎁 Daily Gift</button>
+</div>
+</header>
+<main class="arcade-hero">
+<p id="lobbyChapterSub" class="hero-season-pill">Chapter 1 · Elemental Realms</p>
+<h1 class="hero-logo">COURT RUSH</h1>
+<div class="hero-ball-stage">
+<div class="hero-ball-halo" aria-hidden="true"></div>
+<canvas id="heroBallCanvas" width="160" height="160" aria-label="Your Active Tennis Ball"></canvas>
+<svg class="hidden" viewBox="0 0 48 48" width="1" height="1" aria-hidden="true">
 <defs>
 <radialGradient id="ballGrad" cx="32%" cy="28%" r="70%">
 <stop offset="0%" stop-color="#EEFF78" />
 <stop offset="100%" stop-color="#A8CF10" />
 </radialGradient>
 </defs>
-<circle cx="24" cy="24" r="21" fill="url(#ballGrad)" stroke="#FFFFFF" stroke-width="2.6" />
-<path d="M11 8 C21 16, 21 32, 11 40" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
-<path d="M37 8 C27 16, 27 32, 37 40" fill="none" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" />
 </svg>
-<div class="brand-copy">
-<div class="title-row">
-<h1>Court Rush</h1>
-<a id="devGithubLink" class="dev-github-pill" href="https://github.com/moreyash01" target="_blank" rel="noopener noreferrer" title="Developer GitHub: https://github.com/moreyash01">
-<svg viewBox="0 0 16 16" width="13" height="13" fill="currentColor" aria-hidden="true">
-<path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82A7.6 7.6 0 0 1 8 3.87c.68 0 1.36.09 2 .26 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
-</svg>
-<span id="devGithubText">github.com/moreyash01</span>
-</a>
 </div>
-<p id="lobbyChapterSub" class="subtitle">Chapter 1 · Elemental Realms · Windows Web Edition</p>
+<span id="selectedTierHint" class="hero-biome-ribbon">Tier 1 Forest · Easy · Slow Bots</span>
+</main>
+<aside id="lobbySheet" class="arcade-sheet" aria-label="Lobby Drawer">
+<div class="sheet-handle-row">
+<div class="sheet-grab" aria-hidden="true"></div>
+<button id="btnCloseSheet" class="sheet-close-btn" type="button" title="Close Drawer">✕</button>
 </div>
-<div class="header-pills">
-<div id="lobbyPointsText" class="points-pill">Points: 0</div>
-<div id="bestStatsText" class="wins-pill">Wins: 0</div>
-</div>
-</div>
-<p class="how-to-play">
-Collect your <strong>tennis balls</strong>, race across <strong>multi-shape stages</strong> and branching bridges, grab <strong>Ball Magnets</strong>, and conquer Tiers 1–5 onward.
-</p>
-<div class="section-block">
+<div class="lobby-tab-panel" data-tab-panel="race">
+<div class="sheet-grid-two">
+<div class="glass-card">
 <div class="section-row">
-<h2>Select Starting Biome Tier</h2>
-<span id="selectedTierHint" class="tier-speed-hint">Tier 1 Forest · Easy · Slow Bots</span>
+<h2>Starting Biome Tier</h2>
 </div>
 <div id="biomeStrip" class="biome-strip" role="group" aria-label="Starting Biome Tier"></div>
 </div>
-<div class="section-block">
+<div class="glass-card">
 <div class="section-row">
-<h2>Your Tennis Ball Color (7 Colors)</h2>
+<h2>Daily Mini-Quests</h2>
+</div>
+<div id="dailyQuestsStrip" class="daily-quests-strip"></div>
+</div>
+</div>
+<div class="sheet-grid-two">
+<div class="glass-card">
+<div class="section-row">
+<h2>Computer Rivals (1, 2, 3)</h2>
+<button id="btnShuffleNames" class="btn-ghost" type="button">Shuffle Names</button>
+</div>
+<ul id="cpuRoster" class="cpu-roster"></ul>
+</div>
+<div class="glass-card">
+<div class="section-row">
+<h2>Star Wager</h2>
+<span id="wagerHint" class="bot-speed-value">0 pts staked</span>
+</div>
+<p class="sheet-note">1st: <strong>2.5×</strong> · 2nd: <strong>1.2×</strong> · 3rd: <strong>0.5×</strong> · 4th: <strong>0×</strong></p>
+<div id="wagerGroup" class="seg-group" role="group" aria-label="Star Wager">
+<button class="seg-btn active" data-wager="0" type="button">Off</button>
+<button class="seg-btn" data-wager="10" type="button">10%</button>
+<button class="seg-btn" data-wager="25" type="button">25%</button>
+<button class="seg-btn" data-wager="50" type="button">50%</button>
+</div>
+</div>
+</div>
+</div>
+<div class="lobby-tab-panel hidden" data-tab-panel="shop">
+<div class="glass-card">
+<div class="section-row">
+<h2>Upgrades Shop</h2>
+<div class="shop-actions-row">
+<span id="shopPointsHint" class="tier-speed-hint">Earn points in races to upgrade</span>
+<button id="btnOpenSpin" class="btn-spin" type="button">🎡 Lucky Spin</button>
+</div>
+</div>
+<div id="upgradesGrid" class="upgrades-grid"></div>
+</div>
+</div>
+<div class="lobby-tab-panel hidden" data-tab-panel="locker">
+<div class="locker-preview-card">
+<canvas id="lockerPreviewCanvas" width="128" height="128" aria-label="Live Ball Skin Preview"></canvas>
+<div class="locker-preview-copy">
+<span class="locker-preview-kicker">LIVE LOCKER PREVIEW</span>
+<h3 id="lockerPreviewTitle">Volt Lime · Classic</h3>
+<p class="subtitle">Choose your ball color, court compound &amp; trail effect!</p>
+</div>
+</div>
+<div class="glass-card">
+<div class="section-row">
+<h2>Tennis Ball Color (7)</h2>
 <span id="selectedColorName" class="tier-speed-hint">Volt Lime</span>
 </div>
 <div id="colorPickerGrid" class="color-picker-grid" role="group" aria-label="Choose Your Ball Color"></div>
@@ -181,27 +245,25 @@ Collect your <strong>tennis balls</strong>, race across <strong>multi-shape stag
 <button id="btnNightMode" class="btn-auto" type="button" title="Toggle Night Glow Mode">Night: Off</button>
 </div>
 </div>
+<div class="bot-speed-row trail-row">
+<div class="bot-speed-head">
+<span class="bot-speed-label">Trail Skin</span>
+<div id="trailGroup" class="seg-group" role="group" aria-label="Ball Trail Skin">
+<button class="seg-btn active" data-trail="classic" type="button">Classic</button>
+<button class="seg-btn" data-trail="fire" type="button">Fire</button>
+<button class="seg-btn" data-trail="rainbow" type="button">Rainbow</button>
+<button class="seg-btn" data-trail="lightning" type="button">Bolt</button>
+<button class="seg-btn" data-trail="stars" type="button">Stars</button>
 </div>
-<div class="section-block">
+<span id="trailHint" class="bot-speed-value">Unlocked</span>
+</div>
+</div>
+</div>
+</div>
+<div class="lobby-tab-panel hidden" data-tab-panel="settings">
+<div class="glass-card">
 <div class="section-row">
-<h2>Player Upgrades Shop</h2>
-<div class="shop-actions-row">
-<span id="shopPointsHint" class="tier-speed-hint">Earn points in races to upgrade</span>
-<button id="btnDailyGift" class="btn-daily-gift" type="button">🎁 Daily Gift (+50 pts)</button>
-</div>
-</div>
-<div id="upgradesGrid" class="upgrades-grid"></div>
-</div>
-<div class="section-block">
-<div class="section-row">
-<h2>Computer Opponents (1, 2, 3)</h2>
-<button id="btnShuffleNames" class="btn-ghost" type="button">Shuffle Names</button>
-</div>
-<ul id="cpuRoster" class="cpu-roster"></ul>
-</div>
-<div class="section-block">
-<div class="section-row">
-<h2>Difficulty Tuning</h2>
+<h2>Difficulty Preset</h2>
 <div id="difficultyGroup" class="seg-group" role="group" aria-label="Difficulty">
 <button class="seg-btn" data-diff="casual" type="button">Casual</button>
 <button class="seg-btn active" data-diff="pro" type="button">Pro</button>
@@ -214,7 +276,7 @@ Collect your <strong>tennis balls</strong>, race across <strong>multi-shape stag
 <span id="botSpeedValue" class="bot-speed-value">Auto (Tier)</span>
 <button id="btnBotSpeedAuto" class="btn-auto active" type="button">Auto</button>
 </div>
-<input id="botSpeedSlider" class="bot-speed-slider" type="range" min="30" max="125" step="5" value="65" aria-label="Custom Bot Speed Percentage" />
+<input id="botSpeedSlider" class="arcade-slider" type="range" min="30" max="125" step="5" value="65" aria-label="Custom Bot Speed Percentage" />
 </div>
 <div class="settings-sliders-grid">
 <div class="mini-slider-box">
@@ -223,26 +285,35 @@ Collect your <strong>tennis balls</strong>, race across <strong>multi-shape stag
 <span id="sensitivityValue" class="bot-speed-value">1.0× (Default)</span>
 <button id="btnSensitivityDefault" class="btn-auto active" type="button">Default</button>
 </div>
-<input id="sensitivitySlider" class="bot-speed-slider" type="range" min="50" max="200" step="10" value="100" aria-label="Control Sensitivity" />
+<input id="sensitivitySlider" class="arcade-slider" type="range" min="50" max="200" step="10" value="100" aria-label="Control Sensitivity" />
 </div>
 <div class="mini-slider-box">
 <div class="bot-speed-head">
 <label for="volumeSlider" class="bot-speed-label">Sound Volume</label>
 <span id="volumeValue" class="bot-speed-value">72%</span>
 </div>
-<input id="volumeSlider" class="bot-speed-slider" type="range" min="0" max="100" step="5" value="72" aria-label="Sound Volume" />
+<input id="volumeSlider" class="arcade-slider" type="range" min="0" max="100" step="5" value="72" aria-label="Sound Volume" />
 </div>
 </div>
-</div>
-<div class="cta-row">
-<button id="btnPlayQuick" class="btn-primary" type="button">Play Selected Biome Route</button>
-<button id="btnDailyRun" class="btn-daily" type="button">Daily Run</button>
-<button id="btnOpenRouteMap" class="btn-secondary" type="button">Branching Route Map</button>
-</div>
-<div class="controls-footer">
-<span>Controls: <kbd>WASD</kbd> / <kbd>Arrows</kbd> Move · <kbd>Space</kbd> Dash · <kbd>Mouse Drag</kbd> Steer</span>
+<p class="controls-footer-inline">Controls: <kbd>WASD</kbd> / <kbd>Arrows</kbd> Move · <kbd>Space</kbd> Dash · <kbd>Drag</kbd> Steer</p>
 </div>
 </div>
+</aside>
+<footer class="arcade-dock">
+<nav id="lobbyTabs" class="dock-nav" role="tablist" aria-label="Lobby Sections">
+<button class="lobby-tab-btn" data-tab="race" type="button" role="tab" aria-selected="false">🏁<span>RACE</span></button>
+<button class="lobby-tab-btn" data-tab="shop" type="button" role="tab" aria-selected="false">🛒<span>SHOP</span></button>
+<button class="lobby-tab-btn" data-tab="locker" type="button" role="tab" aria-selected="false">🎨<span>LOCKER</span></button>
+<button class="lobby-tab-btn" data-tab="settings" type="button" role="tab" aria-selected="false">⚙️<span>SETUP</span></button>
+</nav>
+<div class="dock-modes">
+<button id="btnStartCup" class="mode-tile gold-tile" type="button">🏆<span>CUP 3R</span></button>
+<button id="btnStartDuel" class="mode-tile pink-tile" type="button">⚔️<span>DUEL 1V1</span></button>
+<button id="btnDailyRun" class="mode-tile cyan-tile" type="button">⚡<span>DAILY</span></button>
+<button id="btnOpenRouteMap" class="mode-tile slate-tile" type="button">🗺️<span>MAP</span></button>
+</div>
+<button id="btnPlayQuick" class="arcade-play-btn" type="button">PLAY</button>
+</footer>
 </section>
 <section id="routeMapOverlay" class="modal-backdrop hidden">
 <div class="panel route-panel">
@@ -262,6 +333,28 @@ Collect your <strong>tennis balls</strong>, race across <strong>multi-shape stag
 <div id="routeGraphWrap" class="route-graph-wrap">
 <svg id="routeLinksSvg" class="route-links-svg"></svg>
 <div id="routeTiersGrid" class="route-tiers-grid"></div>
+</div>
+</div>
+</section>
+<section id="trophiesOverlay" class="modal-backdrop hidden">
+<div class="panel compact-panel trophy-panel">
+<h2>Grand Slam Trophy Case</h2>
+<p class="subtitle">Hit milestones to earn automatic bonus points!</p>
+<div id="trophiesGrid" class="trophies-grid"></div>
+<div class="cta-row">
+<button id="btnCloseTrophies" class="btn-primary" type="button">Close</button>
+</div>
+</div>
+</section>
+<section id="spinOverlay" class="modal-backdrop hidden">
+<div class="panel compact-panel spin-panel">
+<h2>Lucky Pre-Match Spin</h2>
+<p class="subtitle">Spin once before a race for a free bonus or match perk!</p>
+<canvas id="spinWheelCanvas" width="240" height="240" aria-label="Lucky Spin Wheel"></canvas>
+<p id="spinResultText" class="spin-result">Ready to spin!</p>
+<div class="cta-row">
+<button id="btnSpinNow" class="btn-primary" type="button">Spin Wheel</button>
+<button id="btnCloseSpin" class="btn-ghost" type="button">Done</button>
 </div>
 </div>
 </section>
